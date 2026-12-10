@@ -1,0 +1,135 @@
+"""Steam's keyless official Web API calls, on api.steampowered.com only. No store pages are fetched.
+
+- IStoreBrowseService/GetItems: tags, release, developers, review counts, demos (40 apps a call).
+- IStoreService/GetTagList: tag names.
+- IStoreQueryService/Query: games carrying a set of tags (the comp finder's tag searches).
+- IStoreQueryService/SearchSuggestions: apps whose name matches a term (siblings for the identity check).
+- IUserReviewsService/GetAppReviews: player reviews of a comp (pitch angles; never stored).
+
+Calls are spaced at least one second apart. HTTP 429 and 5xx are retried after 1, 4 and 16 seconds, then
+the call fails; other errors fail at once. Every response is data: nothing in it is acted on.
+"""
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from . import config
+
+UA = {'User-Agent': 'gamecrowds-open/0.1 (+https://github.com/mattburnsgg/gamecrowds)'}
+BATCH = 40
+MIN_GAP = 1.0
+BACKOFF = (1, 4, 16)
+QUERY_SORT = 12   # of the sorts tried, the closest to Steam's own tag-search page (35, 30 and 24 of about 50 apps in common on three saved pages)
+DATA_REQUEST = {'include_tag_count': 20, 'include_release': True, 'include_basic_info': True,
+                'include_reviews': True, 'include_supported_languages': True}
+CONTEXT = {'language': 'english', 'country_code': 'US'}
+_last = [0.0]
+
+
+class SteamError(Exception):
+    pass
+
+
+def parse_app_id(text):
+    """App id from a Steam store URL (store.steampowered.com/app/<id>/...), a steam:// link or a bare id."""
+    t = text.strip() if isinstance(text, str) else ''
+    m = (APP_ID.fullmatch(t) or STORE_URL.fullmatch(t) or STEAM_LINK_URL.fullmatch(t))
+    if m:
+        return str(int(m.group(1)))
+    raise SteamError('not a Steam app URL or id: %r' % t[:200])
+
+
+# ASCII digits only ([0-9], not \d, which also matches other scripts' digits). Patterns are anchored: the
+# whole text must be an app id or a Steam app URL.
+APP_ID = re.compile(r'([0-9]{1,10})')
+STORE_URL = re.compile(r'(?:https?://)?(?:store\.steampowered\.com|steamcommunity\.com)/app/([0-9]{1,10})(?:[/?#][^\s]*)?', re.I)
+STEAM_LINK_URL = re.compile(r'steam://(?:store|run)/([0-9]{1,10})/?')
+
+
+def _get(path, params):
+    url = config.steam_base() + path + '?' + urllib.parse.urlencode(params)
+    standin = config.steam_base() != config.STEAM_BASE_DEFAULT
+    min_gap = 0.0 if standin else MIN_GAP   # pacing is always on against Steam itself
+    for attempt in range(len(BACKOFF) + 1):
+        gap = min_gap - (time.time() - _last[0])
+        if gap > 0:
+            time.sleep(gap)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                _last[0] = time.time()
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            _last[0] = time.time()
+            if (e.code == 429 or e.code >= 500) and attempt < len(BACKOFF):
+                time.sleep(0 if standin else BACKOFF[attempt])
+                continue
+            raise SteamError('Steam %s returned HTTP %d' % (path, e.code))
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            _last[0] = time.time()
+            raise SteamError('Steam %s: network error (%s)' % (path, type(getattr(e, 'reason', None) or e).__name__))
+    raise SteamError('Steam %s: gave up after retries' % path)
+
+
+def _input_json(obj):
+    return {'input_json': json.dumps(obj, separators=(',', ':'))}
+
+
+def get_items(appids):
+    """GetItems for the given app ids, 40 a call. Returns {appid: item}; failed items keep success != 1."""
+    ids = [int(a) for a in dict.fromkeys(str(a) for a in appids)]
+    out = {}
+    for i in range(0, len(ids), BATCH):
+        chunk = ids[i:i + BATCH]
+        resp = _get('IStoreBrowseService/GetItems/v1/', _input_json(
+            {'ids': [{'appid': a} for a in chunk], 'context': CONTEXT, 'data_request': DATA_REQUEST}))
+        for a, it in zip(chunk, (resp.get('response') or {}).get('store_items') or []):
+            out[str(it.get('id') or it.get('appid') or a)] = it
+    return out
+
+
+def tag_list():
+    resp = _get('IStoreService/GetTagList/v1/', {'language': 'english'})
+    return {str(t['tagid']): t['name'] for t in (resp.get('response') or {}).get('tags') or []}
+
+
+def query_by_tags(tagids, count=50):
+    """Games that carry every tag in tagids, the first `count` in sort order QUERY_SORT, with full item data."""
+    resp = _get('IStoreQueryService/Query/v1/', _input_json({
+        'query': {'count': count, 'sort': QUERY_SORT,
+                  'filters': {'type_filters': {'include_games': True},
+                              'tagids_must_match': [{'tagids': [int(t)]} for t in tagids]}},
+        'context': CONTEXT, 'data_request': DATA_REQUEST}))
+    r = resp.get('response') or {}
+    items = {str(it.get('appid') or it.get('id')): it for it in r.get('store_items') or []}
+    order = [str(x['appid']) for x in r.get('ids') or []]
+    return order, items
+
+
+def search_suggestions(term, max_results=50):
+    """Apps whose name matches the term (games, demos, DLC, soundtracks), with type and parent."""
+    resp = _get('IStoreQueryService/SearchSuggestions/v1/', _input_json({
+        'search_term': term, 'max_results': max_results, 'context': CONTEXT, 'filters': {},
+        'data_request': {'include_basic_info': False}}))
+    return [it for it in (resp.get('response') or {}).get('store_items') or [] if it.get('name')]
+
+
+EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+
+
+def app_reviews(appid, count=50, language='english', review_type='all'):
+    """Player reviews for pitch angles: text, thumbs up or down, date and helpful votes only. No author
+    data is kept, and email-shaped strings are masked. Nothing is stored."""
+    resp = _get('IUserReviewsService/GetAppReviews/v1/', {
+        'appid': int(appid), 'num_per_page': max(1, min(int(count), 100)), 'language': language,
+        'filter': 'all', 'review_type': review_type, 'purchase_type': 'all', 'cursor': '*'})
+    r = resp.get('response') or {}
+    out = []
+    for rv in r.get('reviews') or []:
+        out.append({'voted_up': bool(rv.get('voted_up')), 'votes_up': rv.get('votes_up', 0),
+                    'created': time.strftime('%Y-%m-%d', time.gmtime(rv.get('timestamp_created') or 0)),
+                    'language': rv.get('language', ''),
+                    'review': EMAIL.sub('[email removed]', (rv.get('review') or '')[:4000])})
+    return {'summary': r.get('query_summary') or {}, 'reviews': out}

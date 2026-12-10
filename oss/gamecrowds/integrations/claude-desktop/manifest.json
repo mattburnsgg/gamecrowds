@@ -1,0 +1,76 @@
+{
+  "manifest_version": "0.3",
+  "name": "gamecrowds",
+  "display_name": "GameCrowds",
+  "version": "0.1.0",
+  "description": "Find YouTube creators who covered games like yours, on your own free YouTube key.",
+  "long_description": "GameCrowds suggests comparable Steam games, tracks YouTube videos of your own game and lists creators who covered your comps. Local dossiers separate creators who are new to your game from those who already covered it. Everything runs on your machine with your own keys and exports to JSON, CSV or Markdown.\n\nComps, Steam review summaries and the setup checks work without a key. Add a free YouTube Data API v3 key for creator leads and coverage tracking. You confirm coverage, edit comps and review dossier observations with the `gamecrowds` command line, so Claude can suggest but not decide.",
+  "author": {
+    "name": "Matt Burns",
+    "url": "https://github.com/mattburnsgg"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mattburnsgg/gamecrowds"
+  },
+  "homepage": "https://github.com/mattburnsgg/gamecrowds",
+  "support": "https://github.com/mattburnsgg/gamecrowds/issues",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["steam", "indie-games", "game-marketing", "youtube", "creators"],
+  "privacy_policies": [
+    "https://policies.google.com/privacy",
+    "https://store.steampowered.com/privacy_agreement/"
+  ],
+  "server": {
+    "type": "python",
+    "entry_point": "server/main.py",
+    "mcp_config": {
+      "command": "python",
+      "args": ["${__dirname}/server/main.py"],
+      "env": {
+        "PYTHONPATH": "${__dirname}/server/lib",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "GAMECROWDS_YOUTUBE_API_KEY": "${user_config.youtube_api_key}"
+      },
+      "platform_overrides": {
+        "darwin": {
+          "command": "python3",
+          "args": ["${__dirname}/server/main.py"]
+        },
+        "linux": {
+          "command": "python3",
+          "args": ["${__dirname}/server/main.py"]
+        }
+      }
+    }
+  },
+  "tools": [
+    {"name": "find_comps", "description": "Suggest up to five comparable Steam games, scored by shared tags. Uses no YouTube quota."},
+    {"name": "track_coverage", "description": "Search YouTube for videos of your own game. You confirm each video on the command line."},
+    {"name": "list_coverage", "description": "List tracked videos of your game by review status. No API call."},
+    {"name": "find_leads", "description": "List creators whose YouTube videos cover your comps, with the videos behind each lead."},
+    {"name": "export_csv", "description": "Write leads or coverage to a CSV file on your machine, with no contact details."},
+    {"name": "comp_reviews", "description": "Fetch recent Steam player reviews of a comp for pitch angles. Needs no key."},
+    {"name": "quota_status", "description": "Show today's YouTube quota use and whether a key is set. No API call."},
+    {"name": "refresh_data", "description": "Re-read stored YouTube videos so saved data stays current."},
+    {"name": "dossier_doctor", "description": "Check local dossier setup and request limits with no provider calls."},
+    {"name": "dossier_scan", "description": "Prepare a local creator dossier from three to five reviewed comps, or scan an existing one."},
+    {"name": "dossier_dedupe", "description": "Separate dossier creators who are new to your game from those who already covered it."},
+    {"name": "dossier_export", "description": "Return a local dossier as JSON, CSV or Markdown text."}
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "python": ">=3.10"
+    }
+  },
+  "user_config": {
+    "youtube_api_key": {
+      "type": "string",
+      "title": "YouTube Data API v3 key (optional)",
+      "description": "Needed for creator leads and coverage tracking. Comps, Steam reviews and the setup checks work without it. The free Google Cloud quota is 100 searches and 10,000 units a day.",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+GameCrowds CLI and MCP server
+Copyright (C) 2026 Matt Burns
+
+You may redistribute and modify the GameCrowds-authored CLI and MCP
+software under the GNU Affero General Public License as published by the
+Free Software Foundation, either version 3 of the License or, at your
+option, any later version. See LICENSE.
+
+This license grant covers the authored software. Editorial material,
+third-party game imagery and media, names and logos, and third-party
+material and platform data remain subject to their own rights. The
+code-only candidate excludes the historical aggregate Steam tag weights.
+See PACKAGE-CONTENTS.md for the release inventory.
+
+Glim mascot artwork and custom diagrams under docs/assets/ are copyright Matt Burns, all rights reserved.
+The AGPL grant above does not cover them.
+The terminal screenshot docs/assets/cli-version-status.png shows
+Microsoft Windows Terminal. See THIRD-PARTY-NOTICES.md for its MIT
+License notice.

@@ -1,0 +1,22 @@
+name: Verify local release
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cache build wheels
+        run: python -m pip download --only-binary=:all: --dest "$RUNNER_TEMP/wheels" "setuptools>=77" wheel packaging
+      - name: Stage, inspect both archives and test the wheel offline
+        run: python -I -B tools/release.py verify "$RUNNER_TEMP/gamecrowds-candidate" --wheels "$RUNNER_TEMP/wheels"

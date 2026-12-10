@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in the GameCrowds CLI, MCP server or an integration does not work as documented.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Never paste API keys, Twitch client secrets, downloaded provider responses or local database files here. For a security problem, follow SECURITY.md instead of opening a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: GameCrowds version
+      description: Output of `gamecrowds --version`.
+      placeholder: gamecrowds 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: Command or MCP tool
+      description: The command you ran or the MCP tool your AI client called.
+      placeholder: gamecrowds leads 9100001, or find_comps
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run it
+      options:
+        - pipx or uv from the repository folder
+        - Staged release install
+        - Editable development install
+        - Claude Code plugin
+        - Claude Desktop .mcpb extension
+        - Another MCP client
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Output of `python --version` (or `py --version` on Windows).
+      placeholder: Python 3.12.7
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a synthetic AppID from the test stand-in or a public Steam AppID. Remove keys and private data.
+      placeholder: |
+        1. gamecrowds comps https://store.steampowered.com/app/<public app id>/
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+      description: Paste the output as text, with keys and private paths removed.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed API keys, client secrets and personal data from everything above.
+          required: true
+        - label: "`gamecrowds doctor` output is included, or not relevant to this bug."

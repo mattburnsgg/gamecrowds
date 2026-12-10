@@ -1,0 +1,17 @@
+{
+  "name": "gamecrowds",
+  "owner": {
+    "name": "Matt Burns",
+    "url": "https://github.com/mattburnsgg"
+  },
+  "metadata": {
+    "description": "The GameCrowds plugin for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "gamecrowds",
+      "source": "./",
+      "description": "Find YouTube creators who covered games like yours, on your own free YouTube key."
+    }
+  ]
+}

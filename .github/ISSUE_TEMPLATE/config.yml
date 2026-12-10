@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security issue privately
+    url: https://github.com/mattburnsgg/gamecrowds/blob/main/oss/gamecrowds/SECURITY.md
+    about: Do not open a public issue for a vulnerability. Follow SECURITY.md.
+  - name: Contact GameCrowds
+    url: https://gamecrowds.com/contact/
+    about: Questions about the hosted product, contributor terms or anything that is not a bug or a proposal.

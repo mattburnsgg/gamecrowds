@@ -1,0 +1,46 @@
+name: Feature or provider proposal
+description: Propose a new workflow, MCP tool, export or data provider before you write the code.
+title: "Proposal: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GameCrowds is local-first, and every outbound request is a design decision. Describe the data boundary up front so the proposal can be judged before anyone writes code. See oss/gamecrowds/CONTRIBUTING.md for the parity checklists a change will need.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What an indie developer is trying to do and where GameCrowds falls short today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed workflow, tool or provider
+      description: The command or MCP tool, its inputs and what it returns.
+    validations:
+      required: true
+  - type: textarea
+    id: boundary
+    attributes:
+      label: Outbound data and keys
+      description: Which hosts it would call, exactly what each one receives, which key or credentials the user supplies, and the free quota or terms that apply.
+      placeholder: |
+        Host:
+        Receives:
+        Key or credentials:
+        Quota or terms:
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: The proposal stores no creator contact details and needs no new runtime dependency, or it explains why.
+          required: true

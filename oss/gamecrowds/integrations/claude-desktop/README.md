@@ -1,0 +1,36 @@
+# GameCrowds extension for Claude Desktop
+
+This folder builds `gamecrowds-<version>.mcpb`, a Claude Desktop extension that bundles the GameCrowds stdio MCP server. It needs Python 3.10 or later on your machine and nothing else. GameCrowds has no third-party Python dependencies, so the bundle carries the whole package.
+
+## Build the bundle
+
+From `oss/gamecrowds`:
+
+```sh
+python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb
+```
+
+Give `--out` a path that does not exist yet. The builder never overwrites a file. It uses only the Python standard library. It writes the archive the same way every time, checks the manifest against the MCPB manifest v0.3 rules, starts the bundled server once and confirms that its 12 tools match the manifest. To check a bundle you already have, run `python tools/build_mcpb.py --check PATH`.
+
+## Install
+
+Open the `.mcpb` file with Claude Desktop, or drag it into Settings, then Extensions. Claude Desktop asks for one optional setting, your **YouTube Data API v3 key**, and stores it securely. Creator leads and coverage tracking need it. Comps, Steam reviews and the setup checks work without it. The [main README](../../README.md#api-keys-and-environment-variables) shows how to create a free key. Leave the field blank and GameCrowds treats it as not set.
+
+## Live dossier scans
+
+The extension prepares, dedupes and exports local dossiers but does not run live provider scans. Live YouTube, Twitch and IGDB dossier scans run from the local command line, for example `gamecrowds scan <app id> --run RUN --live --providers twitch igdb`, with the provider switches and Twitch credentials the [main README](../../README.md#prepare-and-export-a-local-dossier) lists.
+
+## What data leaves your machine
+
+- Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
+- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. When you run a live dossier scan from the command line or Claude Code, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
+- Twitch and IGDB receive nothing from the extension. When you run a live Twitch or IGDB dossier scan from the command line or Claude Code, Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- Nothing is sent to any GameCrowds server.
+
+## What stays with you
+
+Confirming coverage, editing comps and reviewing dossier observations happen with the `gamecrowds` command line, so Claude can suggest but not decide. To use that command line too, install GameCrowds with the steps in the [main README](../../README.md#set-up).
+
+## License
+
+GameCrowds is licensed under `AGPL-3.0-or-later`. The bundle includes the [license](../../LICENSE) and [copyright notice](../../NOTICE).

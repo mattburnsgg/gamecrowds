@@ -1,0 +1,37 @@
+{
+  "status_code": 20000,
+  "cost": 0,
+  "tasks_count": 1,
+  "tasks_error": 0,
+  "tasks": [
+    {
+      "status_code": 20000,
+      "result_count": 1,
+      "path": ["v3", "content_analysis", "search", "live"],
+      "result": [
+        {
+          "total_count": 2,
+          "items_count": 2,
+          "items": [
+            {
+              "type": "content_analysis_search",
+              "url": "https://outlet.example/articles/lantern-hollow",
+              "main_domain": "outlet.example",
+              "content_info": {
+                "main_title": "Indie preview: Lantern Hollow",
+                "date_published": "2026-11-21 15:00:00 +00:00"
+              }
+            },
+            {
+              "type": "content_analysis_search",
+              "url": "https://another-outlet.example/demo-roundup",
+              "main_domain": "another-outlet.example",
+              "fetch_time": "2026-11-28 10:00:00 +00:00",
+              "content_info": {"title": "Autumn demo roundup", "date_published": null}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

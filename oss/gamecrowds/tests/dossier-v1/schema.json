@@ -1,0 +1,614 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GameCrowds dossier contract v1",
+  "description": "The top-level schema validates the submitted evidence. Separate context and output definitions validate the trusted controls and projection.",
+  "$ref": "#/$defs/envelope",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 121,
+      "pattern": "^[a-z][a-z0-9_]{0,23}:[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+    },
+    "appId": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[1-9][0-9]{0,9}$"},
+    "day": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "utc": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "uri": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^https://[!-~]+$"},
+    "fitNote": {"type": "string", "minLength": 1, "maxLength": 200},
+    "currency": {"type": "string", "minLength": 1, "maxLength": 3, "pattern": "^[A-Z]{3}$"},
+    "host": {"type": "string", "minLength": 1, "maxLength": 253, "pattern": "^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$"},
+    "audience": {"enum": ["private", "share", "public", "export"]},
+    "source": {"enum": ["steam", "igdb", "youtube", "twitch", "youtube_serp", "google_serp", "owner", "synthetic"]},
+    "proofKind": {
+      "enum": [
+        "youtube_video",
+        "twitch_clip",
+        "twitch_video",
+        "steam_quote",
+        "outlet_article",
+        "community_thread",
+        "community_rules",
+        "creator_about",
+        "submissions",
+        "steam_app",
+        "igdb_game",
+        "identity",
+        "title_check",
+        "official_quote_check"
+      ]
+    },
+    "entityKind": {"enum": ["creator", "outlet", "community"]},
+    "bucket": {"enum": ["already_covered", "net_new", "vetted_community", "unresolved"]},
+    "unresolvedReason": {
+      "enum": [
+        "target_unverified",
+        "missing_target_checks",
+        "no_comparable_proof",
+        "community_not_vetted",
+        "unsupported_entity"
+      ]
+    },
+    "contactReason": {"enum": ["not_found", "unchecked", "not_permitted", "not_applicable"]},
+    "date": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["precision", "value", "missing_reason"],
+          "properties": {"precision": {"const": "day"}, "value": {"$ref": "#/$defs/day"}, "missing_reason": {"type": "null"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["precision", "value", "missing_reason"],
+          "properties": {"precision": {"const": "second"}, "value": {"$ref": "#/$defs/utc"}, "missing_reason": {"type": "null"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["precision", "value", "missing_reason"],
+          "properties": {
+            "precision": {"const": "unknown"},
+            "value": {"type": "null"},
+            "missing_reason": {"enum": ["not_reported", "unchecked", "unavailable", "not_applicable"]}
+          }
+        }
+      ]
+    },
+    "policyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "version": {"type": "integer", "minimum": 1, "maximum": 2147483647}}
+    },
+    "operations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture", "retain", "display", "export"],
+      "properties": {
+        "capture": {"type": "boolean"},
+        "retain": {"type": "boolean"},
+        "display": {"type": "boolean"},
+        "export": {"type": "boolean"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "title", "verification", "proof_id", "title_provenance"],
+      "properties": {
+        "app_id": {"$ref": "#/$defs/appId"},
+        "title": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 200}, {"type": "null"}]},
+        "verification": {"enum": ["unverified", "verified"]},
+        "proof_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "title_provenance": {"anyOf": [{"$ref": "#/$defs/titleProvenance"}, {"type": "null"}]}
+      }
+    },
+    "comparable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "title", "kind", "base_app_id", "review", "demo_status", "evidence_ids"],
+      "properties": {
+        "app_id": {"$ref": "#/$defs/appId"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "kind": {"enum": ["base", "demo"]},
+        "base_app_id": {"anyOf": [{"$ref": "#/$defs/appId"}, {"type": "null"}]},
+        "review": {"enum": ["pending", "confirmed", "rejected"]},
+        "demo_status": {"enum": ["active", "recent", "unknown", "not_applicable"]},
+        "evidence_ids": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "source_scope", "provenance_id", "contact_id", "contact_missing_reason"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"$ref": "#/$defs/entityKind"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "source_scope": {"$ref": "#/$defs/id"},
+        "provenance_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "contact_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "contact_missing_reason": {"anyOf": [{"$ref": "#/$defs/contactReason"}, {"type": "null"}]}
+      }
+    },
+    "alias": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias_id", "canonical_id", "evidence_id", "reviewed_at", "evidence_observation_id"],
+      "properties": {
+        "alias_id": {"$ref": "#/$defs/id"},
+        "canonical_id": {"$ref": "#/$defs/id"},
+        "evidence_id": {"$ref": "#/$defs/id"},
+        "reviewed_at": {"$ref": "#/$defs/utc"},
+        "evidence_observation_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "proof_id", "captured_at", "source", "policy", "rights_basis", "data_class", "allowed", "outcome"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "proof_id": {"$ref": "#/$defs/id"},
+        "captured_at": {"$ref": "#/$defs/utc"},
+        "source": {"$ref": "#/$defs/source"},
+        "policy": {"$ref": "#/$defs/policyRef"},
+        "rights_basis": {"$ref": "#/$defs/id"},
+        "data_class": {"enum": ["first_party", "provider"]},
+        "allowed": {"$ref": "#/$defs/operations"},
+        "outcome": {"enum": ["complete", "partial", "failed"]}
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "capture_id",
+        "payload_version",
+        "status",
+        "observed_at",
+        "published",
+        "verified_at",
+        "expires_at",
+        "url"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "capture_id": {"$ref": "#/$defs/id"},
+        "payload_version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "status": {"enum": ["verified", "unverified", "unavailable"]},
+        "observed_at": {"$ref": "#/$defs/utc"},
+        "published": {"$ref": "#/$defs/date"},
+        "verified_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "expires_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "url": {"anyOf": [{"$ref": "#/$defs/uri"}, {"type": "null"}]}
+      }
+    },
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"$ref": "#/$defs/proofKind"}}
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "proof_id",
+        "entity_id",
+        "game_app_id",
+        "kind",
+        "decision",
+        "reviewed_at",
+        "fit_note",
+        "observation_id"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "proof_id": {"$ref": "#/$defs/id"},
+        "entity_id": {"$ref": "#/$defs/id"},
+        "game_app_id": {"$ref": "#/$defs/appId"},
+        "kind": {"enum": ["comp_coverage", "target_coverage", "target_quote", "community_thread", "community_rules"]},
+        "decision": {"enum": ["confirmed", "unresolved", "rejected"]},
+        "reviewed_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "fit_note": {"anyOf": [{"$ref": "#/$defs/fitNote"}, {"type": "null"}]},
+        "observation_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "entity_id",
+        "target_app_id",
+        "source_scope",
+        "kind",
+        "status",
+        "checked_at",
+        "expires_at",
+        "source",
+        "policy",
+        "rights_basis",
+        "allowed",
+        "evidence"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "entity_id": {"$ref": "#/$defs/id"},
+        "target_app_id": {"$ref": "#/$defs/appId"},
+        "source_scope": {"$ref": "#/$defs/id"},
+        "kind": {"enum": ["title_coverage", "official_quotes"]},
+        "status": {"enum": ["complete_clear", "complete_covered", "incomplete"]},
+        "checked_at": {"$ref": "#/$defs/utc"},
+        "expires_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "source": {"$ref": "#/$defs/source"},
+        "policy": {"$ref": "#/$defs/policyRef"},
+        "rights_basis": {"$ref": "#/$defs/id"},
+        "allowed": {"$ref": "#/$defs/operations"},
+        "evidence": {"anyOf": [{"$ref": "#/$defs/evidenceRef"}, {"type": "null"}]}
+      }
+    },
+    "communityReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity_id", "decision", "reviewed_at"],
+      "properties": {
+        "entity_id": {"$ref": "#/$defs/id"},
+        "decision": {"enum": ["vetted", "pending", "rejected"]},
+        "reviewed_at": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "amount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basis", "currency", "micros", "observed_at"],
+      "properties": {
+        "basis": {"enum": ["estimated", "reserved", "confirmed", "unknown"]},
+        "currency": {"anyOf": [{"$ref": "#/$defs/currency"}, {"type": "null"}]},
+        "micros": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]},
+        "observed_at": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "policy", "rights_basis", "data_class", "allowed", "expires_at", "amount", "quota_units"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "source": {"$ref": "#/$defs/source"},
+        "policy": {"$ref": "#/$defs/policyRef"},
+        "rights_basis": {"$ref": "#/$defs/id"},
+        "data_class": {"enum": ["first_party", "provider"]},
+        "allowed": {"$ref": "#/$defs/operations"},
+        "expires_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "amount": {"$ref": "#/$defs/amount"},
+        "quota_units": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]}
+      }
+    },
+    "currentPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "source",
+        "rights_basis",
+        "data_class",
+        "active",
+        "allowed",
+        "audiences",
+        "hosts",
+        "receipt_id_audiences"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "source": {"$ref": "#/$defs/source"},
+        "rights_basis": {"$ref": "#/$defs/id"},
+        "data_class": {"enum": ["first_party", "provider"]},
+        "active": {"type": "boolean"},
+        "allowed": {"$ref": "#/$defs/operations"},
+        "audiences": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/audience"}},
+        "hosts": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/host"}},
+        "receipt_id_audiences": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/audience"}}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "owner_scope",
+        "target_app_id",
+        "now",
+        "usage",
+        "audiences",
+        "policies",
+        "suppressed_entities",
+        "suppressed_proofs",
+        "authorized_receipt_ids",
+        "currency_codes",
+        "target_title_approval",
+        "proof_approvals",
+        "entity_approvals",
+        "comparable_approvals",
+        "relation_approvals",
+        "alias_approvals",
+        "community_approvals",
+        "check_approvals"
+      ],
+      "properties": {
+        "schema_version": {"const": 1},
+        "owner_scope": {"$ref": "#/$defs/id"},
+        "target_app_id": {"$ref": "#/$defs/appId"},
+        "now": {"$ref": "#/$defs/utc"},
+        "usage": {"enum": ["normal", "synthetic"]},
+        "audiences": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/audience"}},
+        "policies": {"type": "array", "maxItems": 128, "items": {"$ref": "#/$defs/currentPolicy"}},
+        "suppressed_entities": {"type": "array", "maxItems": 512, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "suppressed_proofs": {"type": "array", "maxItems": 512, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "authorized_receipt_ids": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "currency_codes": {"type": "array", "maxItems": 256, "uniqueItems": true, "items": {"$ref": "#/$defs/currency"}},
+        "target_title_approval": {"anyOf": [{"$ref": "#/$defs/targetTitleApproval"}, {"type": "null"}]},
+        "proof_approvals": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/proofApproval"}},
+        "entity_approvals": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/entityApproval"}},
+        "comparable_approvals": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/comparableApproval"}},
+        "relation_approvals": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/relationApproval"}},
+        "alias_approvals": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/aliasApproval"}},
+        "community_approvals": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/communityApproval"}},
+        "check_approvals": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/checkApproval"}}
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "audience",
+        "owner_scope",
+        "request_kind",
+        "input_url",
+        "target",
+        "as_of",
+        "comparables",
+        "entities",
+        "aliases",
+        "captures",
+        "observations",
+        "proofs",
+        "relations",
+        "checks",
+        "community_reviews",
+        "receipts"
+      ],
+      "properties": {
+        "schema_version": {"const": 1},
+        "audience": {"$ref": "#/$defs/audience"},
+        "owner_scope": {"$ref": "#/$defs/id"},
+        "request_kind": {"enum": ["steam_url", "steam_app_id", "manual_comps"]},
+        "input_url": {"anyOf": [{"$ref": "#/$defs/uri"}, {"type": "null"}]},
+        "target": {"$ref": "#/$defs/target"},
+        "as_of": {"$ref": "#/$defs/utc"},
+        "comparables": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/comparable"}},
+        "entities": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/entity"}},
+        "aliases": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/alias"}},
+        "captures": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/capture"}},
+        "observations": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/observation"}},
+        "proofs": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/proof"}},
+        "relations": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/relation"}},
+        "checks": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/check"}},
+        "community_reviews": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/communityReview"}},
+        "receipts": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/receipt"}}
+      }
+    },
+    "projectedProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "url", "published", "observed_at", "verified_at"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"$ref": "#/$defs/proofKind"},
+        "url": {"$ref": "#/$defs/uri"},
+        "published": {"$ref": "#/$defs/date"},
+        "observed_at": {"$ref": "#/$defs/utc"},
+        "verified_at": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "projectedRelation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proof_id", "game_app_id", "kind", "fit_note"],
+      "properties": {
+        "proof_id": {"$ref": "#/$defs/id"},
+        "game_app_id": {"$ref": "#/$defs/appId"},
+        "kind": {"enum": ["comp_coverage", "target_coverage", "target_quote", "community_thread", "community_rules"]},
+        "fit_note": {"anyOf": [{"$ref": "#/$defs/fitNote"}, {"type": "null"}]}
+      }
+    },
+    "projectedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "bucket", "reason", "contact_url", "contact_missing_reason", "evidence"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"$ref": "#/$defs/entityKind"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "bucket": {"$ref": "#/$defs/bucket"},
+        "reason": {"anyOf": [{"$ref": "#/$defs/unresolvedReason"}, {"type": "null"}]},
+        "contact_url": {"anyOf": [{"$ref": "#/$defs/uri"}, {"type": "null"}]},
+        "contact_missing_reason": {"anyOf": [{"$ref": "#/$defs/contactReason"}, {"type": "null"}]},
+        "evidence": {"type": "array", "maxItems": 512, "items": {"$ref": "#/$defs/projectedRelation"}}
+      }
+    },
+    "projectedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "quota_units"],
+      "properties": {
+        "amount": {"$ref": "#/$defs/amount"},
+        "quota_units": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]}
+      }
+    },
+    "identifiedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "amount", "quota_units"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "amount": {"$ref": "#/$defs/amount"},
+        "quota_units": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]}
+      }
+    },
+    "permittedReceipt": {"anyOf": [{"$ref": "#/$defs/projectedReceipt"}, {"$ref": "#/$defs/identifiedReceipt"}]},
+    "projectedTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "title", "verification", "proof_id", "title_status"],
+      "properties": {
+        "app_id": {"$ref": "#/$defs/appId"},
+        "title": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 200}, {"type": "null"}]},
+        "verification": {"enum": ["verified", "unverified"]},
+        "proof_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "title_status": {"enum": ["verified", "unverified", "withheld"]}
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "audience",
+        "target",
+        "as_of",
+        "status",
+        "confirmed_comps",
+        "entries",
+        "proofs",
+        "receipts",
+        "spend_status"
+      ],
+      "properties": {
+        "schema_version": {"const": 1},
+        "audience": {"$ref": "#/$defs/audience"},
+        "target": {"$ref": "#/$defs/projectedTarget"},
+        "as_of": {"$ref": "#/$defs/utc"},
+        "status": {"enum": ["complete", "incomplete", "unresolved"]},
+        "confirmed_comps": {"type": "array", "maxItems": 5, "uniqueItems": true, "items": {"$ref": "#/$defs/appId"}},
+        "entries": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/projectedEntry"}},
+        "proofs": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/projectedProof"}},
+        "receipts": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/permittedReceipt"}},
+        "spend_status": {"enum": ["unknown", "recorded"]}
+      }
+    },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proof_id", "observation_id"],
+      "properties": {"proof_id": {"$ref": "#/$defs/id"}, "observation_id": {"$ref": "#/$defs/id"}}
+    },
+    "titleProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "evidence"],
+      "properties": {
+        "origin": {"enum": ["user_supplied", "provider"]},
+        "evidence": {"anyOf": [{"$ref": "#/$defs/evidenceRef"}, {"type": "null"}]}
+      }
+    },
+    "targetTitleApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "app_id", "title", "provenance"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "app_id": {"$ref": "#/$defs/appId"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "provenance": {"$ref": "#/$defs/titleProvenance"}
+      }
+    },
+    "proofApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "proof", "capture", "observation"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "proof": {"$ref": "#/$defs/proof"},
+        "capture": {"$ref": "#/$defs/capture"},
+        "observation": {"$ref": "#/$defs/observation"}
+      }
+    },
+    "entityApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "entity", "provenance_observation_id", "contact_observation_id"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "entity": {"$ref": "#/$defs/entity"},
+        "provenance_observation_id": {"$ref": "#/$defs/id"},
+        "contact_observation_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]}
+      }
+    },
+    "comparableApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "comparable", "evidence"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "comparable": {"$ref": "#/$defs/comparable"},
+        "evidence": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/evidenceRef"}}
+      }
+    },
+    "relationApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "relation", "entity_provenance_observation_id"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "relation": {"$ref": "#/$defs/relation"},
+        "entity_provenance_observation_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "aliasApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "alias", "alias_provenance_observation_id", "canonical_provenance_observation_id"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "alias": {"$ref": "#/$defs/alias"},
+        "alias_provenance_observation_id": {"$ref": "#/$defs/id"},
+        "canonical_provenance_observation_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "communityApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "review", "entity_provenance_observation_id", "thread", "rules"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "review": {"$ref": "#/$defs/communityReview"},
+        "entity_provenance_observation_id": {"$ref": "#/$defs/id"},
+        "thread": {"$ref": "#/$defs/evidenceRef"},
+        "rules": {"$ref": "#/$defs/evidenceRef"}
+      }
+    },
+    "checkApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_at", "check", "entity_provenance_observation_id"],
+      "properties": {
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "check": {"$ref": "#/$defs/check"},
+        "entity_provenance_observation_id": {"$ref": "#/$defs/id"}
+      }
+    }
+  }
+}

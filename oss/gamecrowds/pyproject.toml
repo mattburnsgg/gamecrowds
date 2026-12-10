@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gamecrowds"
+version = "0.1.0"
+description = "Comps for your Steam game, a YouTube coverage tracker and creators who covered your comps, on your own YouTube key. Command line and MCP server."
+readme = "README.md"
+authors = [{ name = "Matt Burns" }]
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+keywords = ["steam", "indie-games", "game-marketing", "mcp", "youtube", "creators"]
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Games/Entertainment",
+]
+
+[project.urls]
+Homepage = "https://gamecrowds.com"
+Documentation = "https://gamecrowds.com/docs/"
+Repository = "https://github.com/mattburnsgg/gamecrowds"
+Issues = "https://github.com/mattburnsgg/gamecrowds/issues"
+
+[project.scripts]
+gamecrowds = "gamecrowds.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
