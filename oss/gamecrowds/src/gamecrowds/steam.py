@@ -117,6 +117,71 @@ def search_suggestions(term, max_results=50):
 
 
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+_VALID_NEWS_URL = re.compile(r'^https?://')
+
+
+def app_news(appid, count=10):
+    """Recent official Steam News posts for a game. Returns up to 25 items with HTML stripped."""
+    resp = _get('ISteamNews/GetNewsForApp/v2/', {
+        'appid': int(appid), 'count': max(1, min(int(count), 25)),
+        'maxlength': 300, 'format': 'json'})
+    items = []
+    for n in (resp.get('appnews') or {}).get('newsitems') or []:
+        url = n.get('url') or ''
+        if not _VALID_NEWS_URL.match(url):
+            continue
+        date_epoch = n.get('date') or 0
+        date_str = time.strftime('%Y-%m-%d', time.gmtime(date_epoch)) if date_epoch else ''
+        raw_contents = n.get('contents') or ''
+        # Strip HTML tags and scrub emails
+        clean = re.sub(r'<[^>]+>', ' ', raw_contents)
+        clean = ' '.join(clean.split())
+        clean = EMAIL.sub('[email removed]', clean)[:300]
+        items.append({
+            'gid': str(n.get('gid') or ''),
+            'title': (n.get('title') or '')[:300],
+            'url': url,
+            'author': (n.get('author') or '')[:200],
+            'feedlabel': (n.get('feedlabel') or '')[:200],
+            'date': date_str,
+            'contents': clean,
+        })
+    return {'appid': str(int(appid)), 'items': items}
+
+
+def most_played(limit=10):
+    """Steam's current most played games, excluding non-game utilities, top N results."""
+    resp = _get('ISteamChartsService/GetMostPlayedGames/v1/', {})
+    ranks = (resp.get('response') or {}).get('ranks') or []
+    candidates = ranks[:max(int(limit) * 2, 20)]
+    appids = [str(r['appid']) for r in candidates if r.get('appid')]
+    items_map = get_items(appids) if appids else {}
+    games = []
+    for r in candidates:
+        appid = str(r.get('appid', ''))
+        if not appid:
+            continue
+        item = items_map.get(appid) or {}
+        # Filter out non-game utilities: wallpaper engine (431960) and entries where type != 0 when present
+        item_type = item.get('type')
+        if appid == '431960':
+            continue
+        if item_type is not None and item_type != 0:
+            continue
+        name = (item.get('name') or '').strip()
+        if not name:
+            continue
+        games.append({
+            'rank': len(games) + 1,
+            'steam_rank': r.get('rank', 0),
+            'appid': appid,
+            'name': name,
+            'peak_in_game': r.get('peak_in_game', 0),
+            'store_url': 'https://store.steampowered.com/app/%s/' % appid,
+        })
+        if len(games) >= max(1, min(int(limit), 25)):
+            break
+    return {'games': games}
 
 
 def app_reviews(appid, count=50, language='english', review_type='all'):

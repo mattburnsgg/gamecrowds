@@ -185,11 +185,19 @@ def doctor(target=None, *, home=None, now=None):
         limits = {bucket: {"cap": cap, "local_attempts": store.count_attempts(db, day, bucket) if db else 0}
                   for bucket, cap in _daily().items()}
     eligible = any(record["state"] == "configured_not_validated" for record in profile.values())
+    dataforseo_tier1 = "enabled" if config.paid_live_enabled() and config.dataforseo_auth_header() else "disabled"
     return {
         "providers": profile, "tier1": "disabled", "local_quota": limits,
         "oauth_calls_at_most": int(any(profile[name]["calls_at_most"] for name in ("twitch", "igdb"))),
         "cash_estimate": {"basis": "estimated" if eligible else "unknown", "currency": "USD" if eligible else None,
                           "micros": 0 if eligible else None},
+        "keyless_endpoints": {
+            "steam_news": {"state": "ready"},
+            "steam_top_played": {"state": "ready"},
+            "bluesky_public_search": {"state": "ready"},
+            "youtube_channel_rss": {"state": "ready"},
+        },
+        "dataforseo_tier1": dataforseo_tier1,
         "note": "No key was validated. Local attempt counts do not include other key users.",
     }
 

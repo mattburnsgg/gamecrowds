@@ -18,7 +18,7 @@ DOSSIER_TEST_RESOURCE = Path("tests/dossier-v1")
 DOSSIER_FIXTURE_HASHES = {
     "schema.json": "bc0fcd77b9b5d896d0c732af7cfc3a24b58ab67cb78b9c5bcc6d1f7a72a6a00b",
     "cases.synthetic.json": "54c8340cd96227efceaa717fac752d584accd0768525d89d40a91f2c10abf65f",
-    "expected.synthetic.json": "0175aefccd98f3b4c36f444c4d38e2adad2055d53610977e90f0b57a2709c3a1",
+    "expected.synthetic.json": "cc971a9756411c5e1eb1441425f799eaec115bad14cde716a351953be0d208c1",
 }
 MAX_DOSSIER_FIXTURE_BYTES = 2 * 1024 * 1024
 FILES = (
@@ -39,6 +39,8 @@ FILES = (
     "docs/assets/gamecrowds-hero-banner.webp",
     "docs/assets/mcp-dossier-preview.webp",
     "docs/assets/setup-claude-code.webp",
+    "docs/assets/web-game-dossier.png",
+    "docs/assets/web-try-lookup.png",
     "integrations/claude-code/.claude-plugin/marketplace.json",
     "integrations/claude-code/.claude-plugin/plugin.json",
     "integrations/claude-code/.mcp.json",
@@ -50,6 +52,7 @@ FILES = (
     "pyproject.toml",
     "src/gamecrowds/__init__.py",
     "src/gamecrowds/__main__.py",
+    "src/gamecrowds/bluesky.py",
     "src/gamecrowds/c1.py",
     "src/gamecrowds/cli.py",
     "src/gamecrowds/comps.py",
@@ -71,6 +74,7 @@ FILES = (
     "src/gamecrowds/steam.py",
     "src/gamecrowds/store.py",
     "src/gamecrowds/youtube.py",
+    "src/gamecrowds/youtube_rss.py",
     "tests/dossier-v1/cases.synthetic.json",
     "tests/dossier-v1/expected.synthetic.json",
     "tests/dossier-v1/schema.json",
@@ -84,6 +88,7 @@ FILES = (
     "tests/test_dossier_contract.py",
     "tests/test_dossier_pipeline.py",
     "tests/test_dossier_sources.py",
+    "tests/test_endpoints.py",
     "tests/test_idf.py",
     "tests/test_integrations.py",
     "tests/test_mcp_and_e2e.py",
@@ -132,7 +137,8 @@ def absolute_path(value):
 def check_env_example(path):
     names = {
         "GAMECROWDS_YOUTUBE_API_KEY=", "GAMECROWDS_HOME=", "GAMECROWDS_IDF_PATH=",
-        "GAMECROWDS_ENABLE_DOSSIER_LIVE=",
+        "GAMECROWDS_ENABLE_DOSSIER_LIVE=", "GAMECROWDS_ENABLE_PAID_LIVE=",
+        "DATAFORSEO_API_KEY=", "DATAFORSEO_LOGIN=", "DATAFORSEO_PASSWORD=",
         *("GAMECROWDS_DOSSIER_" + suffix + "=" for suffix in (
             "STEAM_MANUAL", "REVIEW_LINKS", "REVIEW_HOSTS", "STEAM_LOCALES", "YOUTUBE", "TWITCH",
             "IGDB_NONCOMMERCIAL", "IGDB_COMMERCIAL", "IGDB_COMMERCIAL_ATTESTED",

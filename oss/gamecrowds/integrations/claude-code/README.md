@@ -15,7 +15,7 @@ claude plugin marketplace add ./oss/gamecrowds/integrations/claude-code
 claude plugin install gamecrowds@gamecrowds
 ```
 
-Restart Claude Code, then run `/mcp` to see the `gamecrowds` server and its 12 tools.
+Restart Claude Code, then run `/mcp` to see the `gamecrowds` server and its 17 tools.
 
 ## Add your free YouTube key
 

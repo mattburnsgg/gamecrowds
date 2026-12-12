@@ -56,7 +56,12 @@
     {"name": "dossier_doctor", "description": "Check local dossier setup and request limits with no provider calls."},
     {"name": "dossier_scan", "description": "Prepare a local creator dossier from three to five reviewed comps, or scan an existing one."},
     {"name": "dossier_dedupe", "description": "Separate dossier creators who are new to your game from those who already covered it."},
-    {"name": "dossier_export", "description": "Return a local dossier as JSON, CSV or Markdown text."}
+    {"name": "dossier_export", "description": "Return a local dossier as JSON, CSV or Markdown text."},
+    {"name": "steam_news", "description": "Fetch recent official Steam news posts for a game by Steam URL or app ID with no API key."},
+    {"name": "steam_top_played", "description": "Fetch Steam's current most played games with no API key."},
+    {"name": "bluesky_posts", "description": "Search public Bluesky posts mentioning a game, genre or Steam link with no API key."},
+    {"name": "youtube_channel_feed", "description": "Fetch recent uploads from a YouTube channel by channel ID using its public RSS feed with zero YouTube API quota cost."},
+    {"name": "dataforseo_signals", "description": "Run an optional paid DataForSEO query for search volume, YouTube SERP or Google SERP. Stays off unless GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid is true."}
   ],
   "compatibility": {
     "platforms": ["darwin", "win32", "linux"],

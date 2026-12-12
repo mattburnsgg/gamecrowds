@@ -15,6 +15,8 @@ include docs/assets/cli-version-status.png
 include docs/assets/gamecrowds-hero-banner.webp
 include docs/assets/mcp-dossier-preview.webp
 include docs/assets/setup-claude-code.webp
+include docs/assets/web-game-dossier.png
+include docs/assets/web-try-lookup.png
 include integrations/claude-code/.claude-plugin/marketplace.json
 include integrations/claude-code/.claude-plugin/plugin.json
 include integrations/claude-code/.mcp.json
@@ -37,6 +39,7 @@ include tests/test_dataforseo.py
 include tests/test_dossier_contract.py
 include tests/test_dossier_pipeline.py
 include tests/test_dossier_sources.py
+include tests/test_endpoints.py
 include tests/test_idf.py
 include tests/test_integrations.py
 include tests/test_mcp_and_e2e.py

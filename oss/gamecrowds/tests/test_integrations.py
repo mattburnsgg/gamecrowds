@@ -120,8 +120,8 @@ class ClaudeDesktopManifest(unittest.TestCase):
 
     def test_tools_match_the_server_exactly(self):
         names = [tool['name'] for tool in self.manifest['tools']]
-        self.assertEqual(len(SERVER_TOOLS), 12)
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(SERVER_TOOLS), 17)
+        self.assertEqual(len(names), 17)
         self.assertEqual(sorted(names), sorted(SERVER_TOOLS))
         self.assertTrue(all(tool.get('description') for tool in self.manifest['tools']))
 
@@ -290,7 +290,7 @@ class Bundle(unittest.TestCase):
         dropped['tools'].pop()
         renamed = copy.deepcopy(manifest)
         renamed['tools'][0]['name'] = 'find_comps_v2'
-        for label, changed, message in (('dropped', dropped, 'lists 11 tools'), ('renamed', renamed, 'differ from the server')):
+        for label, changed, message in (('dropped', dropped, 'lists 16 tools'), ('renamed', renamed, 'differ from the server')):
             with self.subTest(label):
                 tampered = self.work / ('tampered-%s.mcpb' % label)
                 with zipfile.ZipFile(self.bundle) as source, zipfile.ZipFile(tampered, 'w') as target:
@@ -333,7 +333,7 @@ class Bundle(unittest.TestCase):
         built = subprocess.run([sys.executable, '-I', '-B', tool, '--out', str(out), '--no-smoke'],
                                capture_output=True, text=True, timeout=60)
         self.assertEqual(built.returncode, 0, built.stderr)
-        self.assertIn('with 12 tools', built.stdout)
+        self.assertIn('with 17 tools', built.stdout)
         checked = subprocess.run([sys.executable, '-I', '-B', tool, '--check', str(out)],
                                  capture_output=True, text=True, timeout=60)
         self.assertEqual(checked.returncode, 0, checked.stderr)

@@ -48,7 +48,7 @@ USER_CONFIG_TYPES = {'string', 'number', 'boolean', 'directory', 'file'}
 PLACEHOLDER = re.compile(r'\$\{([^}]*)\}')
 SECRET_NAME = re.compile(r'KEY|SECRET|TOKEN|PASSWORD|CLIENT_ID', re.IGNORECASE)
 FIXED_ENV = {'PYTHONPATH': '${__dirname}/server/lib', 'PYTHONDONTWRITEBYTECODE': '1'}
-EXPECTED_TOOL_COUNT = 12
+EXPECTED_TOOL_COUNT = 17
 
 
 class BundleError(ValueError):

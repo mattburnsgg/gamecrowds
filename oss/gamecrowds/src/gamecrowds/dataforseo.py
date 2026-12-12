@@ -1,4 +1,6 @@
-"""Read saved Content Analysis samples. Live Content Analysis is retired."""
+"""DataForSEO helpers. Offline Content Analysis sample reading is the default.
+Tier-1 live calls (search volume, YouTube SERP, Google SERP) require explicit opt-in
+via GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True in each call."""
 from datetime import datetime, timezone
 import json
 import ntpath
@@ -7,8 +9,12 @@ from pathlib import Path
 import re
 from sys import float_info
 import unicodedata
+import urllib.error
+import urllib.parse
 from urllib.parse import unquote, urlsplit
+import urllib.request
 
+from . import config
 from .steam import EMAIL
 
 
@@ -170,3 +176,199 @@ def read_sample(path):
 def search(keyword, limit=DEFAULT_LIMIT, *, allowed=False, transport=None):
     """Keep the former call signature as an explicit refusal for existing callers."""
     raise DataForSEOError("Live Content Analysis is retired. Use outlet-sample to read a saved sample.")
+
+
+# --- Tier-1 live adapters (fail-closed, explicit opt-in required) ---
+
+_MAX_POST_BYTES = 2 * 1024 * 1024
+
+# Franchises that must NOT appear in a video title unless also in the game title
+_BLOCKED_FRANCHISES = frozenset([
+    'gta', 'grand theft auto', 'world of warships', 'fortnite', 'minecraft', 'roblox',
+])
+
+
+def is_relevant_youtube_video(video_title, game_title):
+    """Return True if video_title is likely about game_title.
+
+    Blocks results that mention unrelated major franchises unless that franchise
+    name appears in game_title itself. Requires a full game_title substring match
+    or all significant words (3+ chars) for multi-word titles.
+    """
+    def norm(text):
+        # Normalize apostrophes and punctuation, lowercase
+        text = re.sub(r"[\u2018\u2019\u02bc]", "'", text.lower())
+        text = re.sub(r"[^\w\s']", ' ', text)
+        return ' '.join(text.split())
+
+    title_norm = norm(video_title)
+    game_norm = norm(game_title)
+
+    # Block unrelated franchise names
+    for franchise in _BLOCKED_FRANCHISES:
+        if franchise in title_norm and franchise not in game_norm:
+            return False
+
+    # Require game title presence
+    if game_norm in title_norm:
+        return True
+
+    game_words = game_norm.split()
+    sig_words = [w for w in game_words if len(w) >= 3]
+    if len(sig_words) >= 2 and all(w in title_norm for w in sig_words):
+        return True
+
+    return False
+
+
+def _post_tier1(path, payload_list, *, allowed=False):
+    """POST to a DataForSEO tier-1 endpoint. Strictly fail-closed.
+
+    Raises DataForSEOError unless allowed=True AND credentials are configured.
+    Never logs credentials. Max 2 MiB response, 30 s timeout.
+    """
+    if not allowed:
+        raise DataForSEOError(
+            'DataForSEO live calls require allow_paid=True and GAMECROWDS_ENABLE_PAID_LIVE=1.')
+    auth = config.dataforseo_auth_header()
+    if not auth:
+        raise DataForSEOError(
+            'DataForSEO credentials are not set. '
+            'Set DATAFORSEO_API_KEY or DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD.')
+    url = config.dataforseo_base() + path
+    body = json.dumps(payload_list, ensure_ascii=False).encode('utf-8')
+    req = urllib.request.Request(
+        url, data=body,
+        headers={'Authorization': auth, 'Content-Type': 'application/json'},
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read(_MAX_POST_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        raise DataForSEOError('DataForSEO %s returned HTTP %d' % (path, e.code))
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise DataForSEOError('DataForSEO %s: network error (%s)' % (
+            path, type(getattr(e, 'reason', None) or e).__name__))
+    if len(raw) > _MAX_POST_BYTES:
+        raise DataForSEOError('DataForSEO response exceeded 2 MiB')
+    return decode_json(raw)
+
+
+def search_volume(keywords, *, location_code=2840, language_code='en', allowed=False):
+    """Fetch Google Ads search volume for up to 100 keywords in one live call.
+
+    Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
+    Returns mode, endpoint, cost and a list of keyword metrics.
+    """
+    cleaned = [str(k).strip() for k in (keywords or []) if str(k).strip()][:100]
+    if not cleaned:
+        raise DataForSEOError('Provide at least one keyword for a search volume lookup.')
+    payload = [{'keywords': cleaned, 'location_code': int(location_code),
+                'language_code': str(language_code)}]
+    result = _post_tier1('v3/keywords_data/google_ads/search_volume/live', payload, allowed=allowed)
+    items = []
+    for task in (result.get('tasks') or []):
+        for res in (task.get('result') or []):
+            for item in (res.get('items') or []) if isinstance(res, dict) else []:
+                keyword = str(item.get('keyword') or '')
+                monthly = item.get('monthly_searches') or []
+                peak = None
+                if monthly:
+                    try:
+                        peak = max(monthly, key=lambda x: x.get('search_volume') or 0)
+                    except (TypeError, ValueError):
+                        peak = None
+                items.append({
+                    'keyword': keyword,
+                    'monthly_searches': int(item.get('search_volume') or 0),
+                    'peak_month': ('%04d-%02d' % (peak['year'], peak['month'])) if peak else None,
+                    'peak_volume': int(peak.get('search_volume') or 0) if peak else 0,
+                    'competition': str(item.get('competition_level') or ''),
+                })
+    cost = result.get('cost')
+    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    return {'mode': 'live', 'endpoint': 'google_ads_search_volume', 'cost_usd': cost_usd, 'items': items}
+
+
+def youtube_serp(query, *, game_title=None, limit=10, location_code=2840, language_code='en', allowed=False):
+    """Search YouTube SERP via DataForSEO live organic endpoint.
+
+    CRITICAL: depth is NOT sent because DataForSEO rejects it with 40501 on YouTube SERP.
+    Optionally filters results through is_relevant_youtube_video when game_title is set.
+    Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
+    """
+    limit = max(1, min(int(limit), 25))
+    payload = [{'keyword': str(query), 'location_code': int(location_code),
+                'language_code': str(language_code)}]
+    # NOTE: 'depth' is intentionally omitted for YouTube SERP (DataForSEO returns 40501 otherwise)
+    result = _post_tier1('v3/serp/youtube/organic/live/advanced', payload, allowed=allowed)
+    videos = []
+    for task in (result.get('tasks') or []):
+        for res in (task.get('result') or []):
+            for item in (res.get('items') or []) if isinstance(res, dict) else []:
+                if item.get('type') != 'video':
+                    continue
+                title = str(item.get('title') or '')
+                if game_title and not is_relevant_youtube_video(title, game_title):
+                    continue
+                url = str(item.get('url') or '')
+                # Scrub emails from description
+                desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
+                videos.append({
+                    'title': title[:300],
+                    'url': url,
+                    'channel': str(item.get('channel') or '')[:200],
+                    'description': desc[:400],
+                    'views': int(item.get('views_count') or item.get('views') or 0),
+                })
+                if len(videos) >= limit:
+                    break
+            if len(videos) >= limit:
+                break
+    cost = result.get('cost')
+    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    return {'mode': 'live', 'endpoint': 'youtube_organic_serp', 'cost_usd': cost_usd, 'videos': videos}
+
+
+_GOOGLE_REDIRECT = re.compile(r'https?://(?:www\.)?google\.com/', re.IGNORECASE)
+
+
+def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code='en', allowed=False):
+    """Search Google organic SERP via DataForSEO live endpoint.
+
+    Filters out google.com redirect URLs. Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
+    """
+    limit = max(1, min(int(limit), 25))
+    depth = max(1, min(int(depth), 20))
+    payload = [{'keyword': str(query), 'location_code': int(location_code),
+                'language_code': str(language_code), 'depth': depth}]
+    result = _post_tier1('v3/serp/google/organic/live/advanced', payload, allowed=allowed)
+    results = []
+    for task in (result.get('tasks') or []):
+        for res in (task.get('result') or []):
+            for item in (res.get('items') or []) if isinstance(res, dict) else []:
+                if item.get('type') != 'organic':
+                    continue
+                url = str(item.get('url') or '')
+                if _GOOGLE_REDIRECT.match(url):
+                    continue
+                try:
+                    domain = urlsplit(url).hostname or ''
+                except (ValueError, AttributeError):
+                    domain = ''
+                title = EMAIL.sub('[email removed]', str(item.get('title') or '')[:300])
+                desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
+                results.append({
+                    'title': title,
+                    'url': url,
+                    'domain': domain,
+                    'description': desc[:400],
+                })
+                if len(results) >= limit:
+                    break
+            if len(results) >= limit:
+                break
+    cost = result.get('cost')
+    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    return {'mode': 'live', 'endpoint': 'google_organic_serp', 'cost_usd': cost_usd, 'results': results}

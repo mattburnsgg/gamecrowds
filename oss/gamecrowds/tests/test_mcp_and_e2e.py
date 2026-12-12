@@ -33,12 +33,13 @@ class Protocol(helpers.StandinCase):
         names = [t['name'] for t in mcp_server.handle(rpc(2, 'tools/list'))['result']['tools']]
         self.assertEqual(names, ['find_comps', 'track_coverage', 'list_coverage', 'find_leads', 'export_csv', 'comp_reviews',
                                  'quota_status', 'refresh_data', 'dossier_doctor', 'dossier_scan',
-                                 'dossier_dedupe', 'dossier_export'])
+                                 'dossier_dedupe', 'dossier_export',
+                                 'steam_news', 'steam_top_played', 'bluesky_posts', 'youtube_channel_feed', 'dataforseo_signals'])
         self.assertNotIn('confirm', ' '.join(names))   # decisions stay with the developer, on the command line
 
     def test_launch_readiness_schemas_annotations_and_providers(self):
         tools = mcp_server.handle(rpc(10, 'tools/list'))['result']['tools']
-        self.assertEqual(len(tools), 12)
+        self.assertEqual(len(tools), 17)
         for tool in tools:
             self.assertIn('destructiveHint', tool['annotations'], tool['name'])
             self.assertFalse(tool['annotations']['destructiveHint'], tool['name'])
@@ -200,7 +201,7 @@ class EndToEnd(helpers.StandinCase):
             self.assertEqual(ping['result'], {})
 
             listed = call(rpc(2, 'tools/list'))
-            self.assertEqual(len(listed['result']['tools']), 12)
+            self.assertEqual(len(listed['result']['tools']), 17)
 
             quota = call(rpc(3, 'tools/call', {'name': 'quota_status', 'arguments': {}}))
             self.assertFalse(quota['result']['isError'], quota)

@@ -10,7 +10,7 @@ From `oss/gamecrowds`:
 python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb
 ```
 
-Give `--out` a path that does not exist yet. The builder never overwrites a file. It uses only the Python standard library. It writes the archive the same way every time, checks the manifest against the MCPB manifest v0.3 rules, starts the bundled server once and confirms that its 12 tools match the manifest. To check a bundle you already have, run `python tools/build_mcpb.py --check PATH`.
+Give `--out` a path that does not exist yet. The builder never overwrites a file. It uses only the Python standard library. It writes the archive the same way every time, checks the manifest against the MCPB manifest v0.3 rules, starts the bundled server once and confirms that its 17 tools match the manifest. To check a bundle you already have, run `python tools/build_mcpb.py --check PATH`.
 
 ## Install
 

@@ -499,7 +499,7 @@ class LeadsWording(helpers.StandinCase):
     def test_note_cli_and_mcp_text(self):
         n = service.LEADS_NOTE
         self.assertTrue(n.startswith('Leads: creators whose videos name one of your comps. They are a starting list, each '
-                                     'with the videos that put it on the list. Open one before you pitch.'))
+                                     'with the videos that put them on the list. Open one before you pitch.'))
         self.assertIn('scores comparable games by shared Steam tags and checks each video names the right game', n)       # R-OSS-3 sentence kept
         self.assertIn('BENCHMARK.md', n)
         code, out, err = run_cli(['leads', URL, '--comps', '9200001'])
@@ -516,7 +516,7 @@ class LeadsWording(helpers.StandinCase):
 
     def test_pitch_angles_note_has_no_semicolon(self):
         note = service.reviews('9200001', 5)['note']
-        self.assertTrue(note.endswith('Summarise what players praise and complain about. GameCrowds makes no AI call.'))
+        self.assertTrue(note.endswith('Summarize what players praise and complain about. GameCrowds makes no AI call.'))
         self.assertNotIn(';', note)
 
 

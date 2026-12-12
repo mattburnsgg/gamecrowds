@@ -251,7 +251,7 @@ _MAX_PAGE = 262_144
 _VIDEOS = {"youtube_video", "twitch_video", "twitch_clip"}
 _BUCKETS = {
     "already_covered": "Already Covered (Re-engage at Launch)",
-    "net_new": "Net-New Targets",
+    "net_new": "New creators to pitch",
     "vetted_community": "Vetted Public Communities",
     "unresolved": "Unresolved",
 }

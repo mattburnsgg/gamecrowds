@@ -11,7 +11,7 @@ from .names import norm_title
 LEADS_LABEL = 'leads'
 LEAD_STATUS = 'lead'      # built when the leads table is read; lead_rows stores no status, so nothing older needs mapping
 LEADS_NOTE = ('Leads: creators whose videos name one of your comps. They are a starting list, each with the videos that '
-              'put it on the list. Open one before you pitch. This lead search scores comparable games by shared Steam '
+              'put them on the list. Open one before you pitch. This lead search scores comparable games by shared Steam '
               'tags and checks each video names the right game, using YouTube results from your own key. How the matching performs on real games: BENCHMARK.md in the '
               'GameCrowds repository.')
 COMPS_NOTE = 'Comps are suggestions from Steam tags: edit before use.'
@@ -503,7 +503,7 @@ def export(store, steam_url, kind, path=None, name=None):
 def reviews(appid, count=50, review_type='all'):
     a = steam.parse_app_id(appid)
     r = steam.app_reviews(a, count=count, review_type=review_type)
-    r.update({'appid': a, 'note': DATA_NOTE + ' Summarise what players praise and complain about. GameCrowds makes no AI call.'})
+    r.update({'appid': a, 'note': DATA_NOTE + ' Summarize what players praise and complain about. GameCrowds makes no AI call.'})
     return r
 
 

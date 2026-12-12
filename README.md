@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Find creators who covered comparable Steam games. Local CLI, 12 MCP tools, zero runtime dependencies, AGPL-3.0." width="880">
+  <img src="oss/gamecrowds/docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Find creators who covered comparable Steam games. Local CLI, 17 MCP tools, zero runtime dependencies, AGPL-3.0." width="880">
 </p>
 
 <p align="center">
@@ -7,10 +7,11 @@
 </p>
 
 <p align="center">
-  <a href="oss/gamecrowds/LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-9a8bff"></a>
+  <a href="oss/gamecrowds/LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-1b7f4c"></a>
   <img alt="Python 3.10 or later" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-2ea44f">
-  <img alt="MCP tools: 12" src="https://img.shields.io/badge/MCP%20tools-12-9a8bff">
+  <img alt="MCP tools: 17" src="https://img.shields.io/badge/MCP%20tools-17-1b7f4c">
+  <img alt="Offline tests: 345" src="https://img.shields.io/badge/offline%20tests-345-1b7f4c">
 </p>
 
 <p align="center">
@@ -21,7 +22,7 @@
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
-GameCrowds is an open-source local Python CLI and 12-tool stdio MCP server for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
+GameCrowds is an open-source local Python CLI and 17-tool stdio MCP server for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
 
 ## Quickstart in 60 seconds
 
@@ -67,6 +68,16 @@ The same run in a terminal, with equal tag weights and the scoring note under th
 </p>
 
 Add a YouTube key and run `gamecrowds leads <your app id>` for the creators who covered those comps. The [keys section](#keys-and-free-quotas) covers where to get one.
+
+The hosted companion at [gamecrowds.com](https://gamecrowds.com) gives you Steam lookups in the browser with no install. The open-source CLI and MCP server run locally on your own keys:
+
+<p align="center">
+  <img src="oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
+</p>
+
+<p align="center">
+  <img src="oss/gamecrowds/docs/assets/web-game-dossier.png" alt="gamecrowds.com game dossier page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
+</p>
 
 <details>
 <summary>Verified staged source install</summary>
@@ -124,32 +135,34 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Zero runtime dependencies.** The package uses the Python 3.10+ standard library and nothing else, so there is nothing extra to install or audit.
 - **Local-first, with clear data boundaries.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
-- **Made for AI tools.** A native 12-tool MCP server, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
-- **Tested offline.** More than 280 tests run against a local stand-in for Steam and YouTube, with no network access.
+- **Made for AI tools.** A native 17-tool MCP server, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
+- **Tested offline.** 345 tests run against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
 - **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag-weight table to weight rare tags more heavily. Add or remove comps before searching creators.
 - **Coverage tracker.** Searches YouTube for videos of your own game. A video matches when its description links your Steam page or when its title passes an identity check that discards sequels, look-alikes and listicles. You confirm each video on the command line, and new searches never overwrite your decisions.
 - **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each one on the list. Open each video before pitching, and export the list to CSV. GameCrowds stores no personal contact details.
-- **Creator dossiers and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local dossier. `dedupe` sorts creators into Net-New Targets and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
+- **Creator dossiers and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local dossier. `dedupe` sorts creators into untapped creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
 - **Pitch angles from Steam reviews.** Fetch recent player reviews of a comp into your AI tool to summarize what players praise and dislike. GameCrowds makes no LLM API call of its own.
 
 Benchmark behavior and misses are documented in [benchmark results](oss/gamecrowds/BENCHMARK.md).
 
 ## Use it with your AI tool
 
-GameCrowds runs locally as a 12-tool stdio MCP server (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
+GameCrowds runs locally as a 17-tool stdio MCP server (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 12 GameCrowds MCP tools, a find_comps result for an invented horror game and a quota_status reply showing zero YouTube searches used" width="820">
+  <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local dossier, and optional paid DataForSEO" width="820">
 </p>
 
-The 12 tools:
+The 17 tools:
 
 - **Zero-quota setup checks:** `quota_status`, `dossier_doctor`
 - **Comps, coverage, leads and reviews:** `find_comps`, `track_coverage`, `list_coverage`, `find_leads`, `export_csv`, `comp_reviews`, `refresh_data`
+- **Free keyless feeds:** `steam_news`, `steam_top_played`, `bluesky_posts`, `youtube_channel_feed`
 - **Local dossier workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export`
+- **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`)
 
 ### Claude Code plugin
 
@@ -339,6 +352,25 @@ Live dossier providers are off by default. Each one needs its own switch and cre
 
 `gamecrowds doctor` shows which providers are ready.
 
+## All supported endpoints
+
+| Endpoint | CLI command | MCP tool | Cost |
+| --- | --- | --- | --- |
+| Steam Store Browse, Tags, Query, Suggestions, Reviews | `comps`, `reviews` | `find_comps`, `comp_reviews` | Free, no key |
+| Steam News | `gamecrowds news` | `steam_news` | Free, no key |
+| Steam Top Played | `gamecrowds top-played` | `steam_top_played` | Free, no key |
+| Bluesky public search | `gamecrowds bluesky` | `bluesky_posts` | Free, no key |
+| YouTube Channel RSS | `gamecrowds channel-feed` | `youtube_channel_feed` | Free, no key, zero YouTube quota |
+| YouTube Data API v3 (search, videos, channels) | `track`, `leads`, `export` | `track_coverage`, `find_leads`, `export_csv`, `refresh_data` | Free BYO key, $0 vendor deposit |
+| Twitch Helix (videos) | `scan --live --providers twitch` | `dossier_scan` with `live: true` | Free BYO key, $0 vendor deposit |
+| IGDB (games) | `scan --live --providers igdb` | `dossier_scan` with `live: true` | Free BYO key, same Twitch application |
+| DataForSEO Google Ads Search Volume | `gamecrowds search-volume` | `dataforseo_signals` kind `search_volume` | Optional paid, off by default |
+| DataForSEO YouTube Organic SERP | `gamecrowds serp-youtube` | `dataforseo_signals` kind `youtube_serp` | Optional paid, off by default |
+| DataForSEO Google Organic SERP | `gamecrowds serp-google` | `dataforseo_signals` kind `google_serp` | Optional paid, off by default |
+| Local outlet sample | `gamecrowds outlet-sample` | CLI only | Free, offline |
+
+Paid DataForSEO endpoints stay off by default. Enable them on the CLI with `--live --allow-paid` or set `GAMECROWDS_ENABLE_PAID_LIVE=1` before starting the MCP server.
+
 ## Keys and free quotas
 
 | Provider | Key | What it costs you |
@@ -365,7 +397,7 @@ flowchart LR
     D --> E[(Local SQLite)]
     E --> F[CLI tables]
     E --> G[CSV, JSON and Markdown exports]
-    E --> H[12 MCP tools]
+    E --> H[17 MCP tools]
 ```
 
 1. Steam's keyless Web API returns your game's tags. GameCrowds runs tag searches and scores the results by shared tags.
@@ -380,7 +412,7 @@ GameCrowds is one Python package with a CLI and an MCP server on top of the same
 | Module | What it holds |
 | --- | --- |
 | `cli.py` | The `gamecrowds` command and its subcommands |
-| `mcp_server.py` | The stdio MCP server: JSON-RPC 2.0, one message per line, 12 tools |
+| `mcp_server.py` | The stdio MCP server: JSON-RPC 2.0, one message per line, 17 tools |
 | `service.py` | The operations behind both the CLI and the MCP server, returning plain data |
 | `comps.py`, `names.py`, `idf.py` | The comp finder, shared name rules and optional tag weights |
 | `steam.py`, `youtube.py`, `games.py` | Steam's keyless Web API, YouTube calls on your key and cached game facts |

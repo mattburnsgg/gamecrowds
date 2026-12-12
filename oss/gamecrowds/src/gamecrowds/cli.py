@@ -3,7 +3,7 @@ import argparse
 import json
 import sys
 
-from . import __version__, dataforseo, dossier_service, idf, service, steam, youtube
+from . import __version__, bluesky, dataforseo, dossier_service, idf, service, steam, youtube, youtube_rss
 from .store import Store
 
 
@@ -207,6 +207,40 @@ def build_parser():
 
     sub.add_parser('status', help='data folder, quota used today, and stored data due a refresh')
     sub.add_parser('mcp', help='run the MCP server on stdin and stdout (for Claude Code, Codex and other agent tools)')
+
+    s = sub.add_parser('news', help='recent official Steam news posts for a game (no API key needed)')
+    s.add_argument('app', help='Steam store URL or app ID')
+    s.add_argument('--count', type=int, default=10, help='number of items to fetch (1 to 25, default 10)')
+
+    s = sub.add_parser('top-played', help='Steam top played games right now, excluding non-game utilities (no API key needed)')
+    s.add_argument('--limit', type=int, default=10, help='number of games to return (1 to 25, default 10)')
+
+    s = sub.add_parser('bluesky', help='search public Bluesky posts mentioning a game or genre (no API key needed)')
+    s.add_argument('query', help='search query')
+    s.add_argument('--limit', type=int, default=15, help='number of posts to return (1 to 25, default 15)')
+
+    s = sub.add_parser('channel-feed', help='recent uploads from a YouTube channel via its public RSS feed (zero quota cost)')
+    s.add_argument('channel_id', help='YouTube channel ID starting with UC')
+    s.add_argument('--limit', type=int, default=15, help='number of videos to return (1 to 25, default 15)')
+
+    s = sub.add_parser('search-volume', help='Google Ads search volume for keywords (requires DataForSEO credentials and --live --allow-paid)')
+    s.add_argument('keywords', nargs='+', help='one or more keywords to look up')
+    s.add_argument('--live', action='store_true', help='make a live DataForSEO call (requires --allow-paid)')
+    s.add_argument('--allow-paid', action='store_true', help='authorize a paid DataForSEO call')
+
+    s = sub.add_parser('serp-youtube', help='YouTube SERP results for a query via DataForSEO (requires --live --allow-paid)')
+    s.add_argument('query', help='search query')
+    s.add_argument('--game-title', help='game title for relevance filtering')
+    s.add_argument('--limit', type=int, default=10, help='number of results to return (1 to 25, default 10)')
+    s.add_argument('--live', action='store_true', help='make a live DataForSEO call (requires --allow-paid)')
+    s.add_argument('--allow-paid', action='store_true', help='authorize a paid DataForSEO call')
+
+    s = sub.add_parser('serp-google', help='Google organic SERP results for a query via DataForSEO (requires --live --allow-paid)')
+    s.add_argument('query', help='search query')
+    s.add_argument('--limit', type=int, default=10, help='number of results to return (1 to 25, default 10)')
+    s.add_argument('--live', action='store_true', help='make a live DataForSEO call (requires --allow-paid)')
+    s.add_argument('--allow-paid', action='store_true', help='authorize a paid DataForSEO call')
+
     return p
 
 
@@ -300,6 +334,80 @@ def main(argv=None):
             if result['reported_cost_usd'] is not None:
                 print('Provider-reported cost in USD: %s' % result['reported_cost_usd'])
         return 0
+    if args.cmd in ('news', 'top-played', 'bluesky', 'channel-feed',
+                    'search-volume', 'serp-youtube', 'serp-google'):
+        try:
+            if args.cmd == 'news':
+                appid = steam.parse_app_id(args.app)
+                r = steam.app_news(appid, args.count)
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('Steam news for app %s (%d items):' % (r['appid'], len(r['items'])))
+                    for item in r['items']:
+                        print('%s  %s' % (item['date'], item['title']))
+                        print('    %s' % item['url'])
+            elif args.cmd == 'top-played':
+                r = steam.most_played(getattr(args, 'limit', 10))
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('Steam top played games:')
+                    for g in r['games']:
+                        print('%2d. %s  %s  (peak %d)' % (g['rank'], g['appid'], g['name'], g['peak_in_game']))
+            elif args.cmd == 'bluesky':
+                r = bluesky.search_posts(args.query, args.limit)
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('Bluesky posts for %r (%d results):' % (r['query'], len(r['posts'])))
+                    for p in r['posts']:
+                        print('%s  @%s  %s' % (p['created_at'][:10], p['author_handle'], p['url']))
+                        print('    %s' % p['text'][:120])
+            elif args.cmd == 'channel-feed':
+                r = youtube_rss.channel_feed(args.channel_id, args.limit)
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('YouTube channel %s (%s):' % (r['channel_id'], r['channel_name']))
+                    for v in r['videos']:
+                        print('%s  %s' % (v['published'][:10], v['title']))
+                        print('    %s' % v['url'])
+            elif args.cmd == 'search-volume':
+                allowed = getattr(args, 'live', False) and getattr(args, 'allow_paid', False)
+                r = dataforseo.search_volume(args.keywords, allowed=allowed)
+                if args.json:
+                    _print_json(r)
+                else:
+                    for item in r['items']:
+                        print('%s: %d/mo (%s)' % (item['keyword'], item['monthly_searches'], item['competition']))
+            elif args.cmd == 'serp-youtube':
+                allowed = getattr(args, 'live', False) and getattr(args, 'allow_paid', False)
+                r = dataforseo.youtube_serp(args.query, game_title=getattr(args, 'game_title', None),
+                                            limit=args.limit, allowed=allowed)
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('YouTube SERP for %r (%d results):' % (args.query, len(r['videos'])))
+                    for v in r['videos']:
+                        print('%s' % v['title'])
+                        print('    %s' % v['url'])
+            elif args.cmd == 'serp-google':
+                allowed = getattr(args, 'live', False) and getattr(args, 'allow_paid', False)
+                r = dataforseo.google_serp(args.query, limit=args.limit, allowed=allowed)
+                if args.json:
+                    _print_json(r)
+                else:
+                    print('Google SERP for %r (%d results):' % (args.query, len(r['results'])))
+                    for item in r['results']:
+                        print('%s' % item['title'])
+                        print('    %s' % item['url'])
+        except (steam.SteamError, bluesky.BlueskyError, youtube_rss.YouTubeRSSError,
+                dataforseo.DataForSEOError) as e:
+            print('gamecrowds: %s' % e, file=sys.stderr)
+            return 1
+        return 0
+
     if args.cmd == 'reviews':
         try:
             r = service.reviews(args.app, args.count, args.review_type)
