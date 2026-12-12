@@ -22,7 +22,7 @@
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
-GameCrowds is an open-source local Python CLI and 17-tool stdio MCP server for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
+GameCrowds is an open-source local Python CLI and local stdio MCP server with 17 tools for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
 
 ## Quickstart in 60 seconds
 
@@ -135,22 +135,22 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Zero runtime dependencies.** The package uses the Python 3.10+ standard library and nothing else, so there is nothing extra to install or audit.
 - **Local-first, with clear data boundaries.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
-- **Made for AI tools.** A native 17-tool MCP server, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
+- **Made for AI tools.** A native MCP server with 17 tools, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
 - **Tested offline.** 345 tests run against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
-- **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag-weight table to weight rare tags more heavily. Add or remove comps before searching creators.
+- **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag weight table to weight rare tags more heavily. Add or remove comps before searching creators.
 - **Coverage tracker.** Searches YouTube for videos of your own game. A video matches when its description links your Steam page or when its title passes an identity check that discards sequels, look-alikes and listicles. You confirm each video on the command line, and new searches never overwrite your decisions.
 - **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each one on the list. Open each video before pitching, and export the list to CSV. GameCrowds stores no personal contact details.
-- **Creator dossiers and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local dossier. `dedupe` sorts creators into untapped creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
+- **Creator dossiers and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local dossier. `dedupe` sorts creators into new creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
 - **Pitch angles from Steam reviews.** Fetch recent player reviews of a comp into your AI tool to summarize what players praise and dislike. GameCrowds makes no LLM API call of its own.
 
 Benchmark behavior and misses are documented in [benchmark results](oss/gamecrowds/BENCHMARK.md).
 
 ## Use it with your AI tool
 
-GameCrowds runs locally as a 17-tool stdio MCP server (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
+GameCrowds runs locally as a local stdio MCP server with 17 tools (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
   <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local dossier, and optional paid DataForSEO" width="820">
@@ -162,7 +162,7 @@ The 17 tools:
 - **Comps, coverage, leads and reviews:** `find_comps`, `track_coverage`, `list_coverage`, `find_leads`, `export_csv`, `comp_reviews`, `refresh_data`
 - **Free keyless feeds:** `steam_news`, `steam_top_played`, `bluesky_posts`, `youtube_channel_feed`
 - **Local dossier workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export`
-- **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`)
+- **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`, `DATAFORSEO_API_KEY` or `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD`, and `allow_paid: true` per call)
 
 ### Claude Code plugin
 
@@ -311,7 +311,7 @@ Pass `--candidates <id> ...` with titles from your game's Steam "More Like This"
 
 ### Prepare and export a local dossier
 
-Start with your Steam AppID and three to five reviewed comparable game IDs:
+Start with your Steam app ID and three to five reviewed comparable game IDs:
 
 ```text
 gamecrowds doctor
@@ -324,7 +324,7 @@ Initial preparation makes zero provider calls. Run a provider scan with `gamecro
 
 ### Optional: weighted comp scoring
 
-With `GAMECROWDS_IDF_PATH` unset, every shared Steam tag counts the same, and the result says so. To weight rare tags more heavily, compile a tag-weight file from any Steam tag corpus you have permission to use (one JSON entry per game with `id` and `tag_ids`). Try the included example corpus offline from `oss/gamecrowds`:
+With `GAMECROWDS_IDF_PATH` unset, every shared Steam tag counts the same, and the result says so. To weight rare tags more heavily, compile a tag weight file from any Steam tag corpus you have permission to use (one JSON entry per game with `id` and `tag_ids`). Try the included example corpus offline from `oss/gamecrowds`:
 
 ```text
 gamecrowds idf-build tests/fixtures/idf_corpus_synthetic.json gamecrowds-example-idf.tsv
@@ -346,7 +346,7 @@ GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local dossiers in `d
 Live dossier providers are off by default. Each one needs its own switch and credentials, on the command line and through MCP alike:
 
 - `GAMECROWDS_DOSSIER_YOUTUBE=1` with `GAMECROWDS_YOUTUBE_API_KEY` turns on YouTube checks in dossier scans.
-- `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` turns on one-page Twitch VOD scans for reviewed category mappings.
+- `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` turns on single page Twitch VOD scans for reviewed category mappings.
 - `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` turns on IGDB checks, using the same Twitch client ID and secret.
 - `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` gates only the MCP server. There, `dossier_scan` makes live calls only when the server started with this switch and the call passes `live: true`. The CLI does not read it.
 
@@ -361,7 +361,7 @@ Live dossier providers are off by default. Each one needs its own switch and cre
 | Steam Top Played | `gamecrowds top-played` | `steam_top_played` | Free, no key |
 | Bluesky public search | `gamecrowds bluesky` | `bluesky_posts` | Free, no key |
 | YouTube Channel RSS | `gamecrowds channel-feed` | `youtube_channel_feed` | Free, no key, zero YouTube quota |
-| YouTube Data API v3 (search, videos, channels) | `track`, `leads`, `export` | `track_coverage`, `find_leads`, `export_csv`, `refresh_data` | Free BYO key, $0 vendor deposit |
+| YouTube Data API v3 (search, videos) | `track`, `leads`, `refresh`, `scan --live --providers youtube` | `track_coverage`, `find_leads`, `refresh_data`, `dossier_scan` | Free BYO key, $0 vendor deposit |
 | Twitch Helix (videos) | `scan --live --providers twitch` | `dossier_scan` with `live: true` | Free BYO key, $0 vendor deposit |
 | IGDB (games) | `scan --live --providers igdb` | `dossier_scan` with `live: true` | Free BYO key, same Twitch application |
 | DataForSEO Google Ads Search Volume | `gamecrowds search-volume` | `dataforseo_signals` kind `search_volume` | Optional paid, off by default |
@@ -369,7 +369,7 @@ Live dossier providers are off by default. Each one needs its own switch and cre
 | DataForSEO Google Organic SERP | `gamecrowds serp-google` | `dataforseo_signals` kind `google_serp` | Optional paid, off by default |
 | Local outlet sample | `gamecrowds outlet-sample` | CLI only | Free, offline |
 
-Paid DataForSEO endpoints stay off by default. Enable them on the CLI with `--live --allow-paid` or set `GAMECROWDS_ENABLE_PAID_LIVE=1` before starting the MCP server.
+Paid DataForSEO endpoints stay off by default. Enable them on the CLI with `--live --allow-paid` or set `GAMECROWDS_ENABLE_PAID_LIVE=1` before starting the MCP server. Set `DATAFORSEO_API_KEY` (or `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`) for the credentials. For the MCP `dataforseo_signals` tool, also pass `allow_paid: true` in the tool call.
 
 ## Keys and free quotas
 
@@ -385,7 +385,7 @@ To get a YouTube key, create a project in the [Google Cloud console](https://con
 - Windows (`cmd` or PowerShell): `setx GAMECROWDS_YOUTUBE_API_KEY "your-key"`, then open a new terminal
 - macOS or Linux (`~/.zshrc` or `~/.bashrc`): `export GAMECROWDS_YOUTUBE_API_KEY=your-key`
 
-`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a five-comp leads scan costs 5 searches and 5 units, and `gamecrowds refresh` costs 1 unit per 50 saved videos with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
+`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a five comp leads scan costs 5 searches and 5 units, and `gamecrowds refresh` costs 1 unit per 50 saved videos with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
 
 ## How it works
 
