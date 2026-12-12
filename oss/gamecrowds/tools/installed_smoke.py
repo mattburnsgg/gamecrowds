@@ -127,7 +127,7 @@ class InstalledSmoke(unittest.TestCase):
             output = cli("mcp", input="".join(json.dumps(message) + "\n" for message in messages))
             replies = {reply["id"]: reply["result"] for reply in map(json.loads, output.splitlines())}
             self.assertEqual(replies[0]["serverInfo"]["name"], "gamecrowds")
-            self.assertEqual(len(replies[5]["tools"]), 12)
+            self.assertEqual(len(replies[5]["tools"]), 17)
             self.assertNotIn("find_outlets", {tool["name"] for tool in replies[5]["tools"]})
             self.assertEqual(replies[6]["structuredContent"]["text"], exact_json)
             for index, (name, _, field) in enumerate(queries, 1):

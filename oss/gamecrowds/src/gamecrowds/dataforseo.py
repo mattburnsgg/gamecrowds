@@ -229,7 +229,7 @@ def _post_tier1(path, payload_list, *, allowed=False):
     """
     if not allowed:
         raise DataForSEOError(
-            'DataForSEO live calls require allow_paid=True and GAMECROWDS_ENABLE_PAID_LIVE=1.')
+            'DataForSEO live calls are off by default. Pass --live --allow-paid on the CLI, or set GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=true in MCP.')
     auth = config.dataforseo_auth_header()
     if not auth:
         raise DataForSEOError(
@@ -298,6 +298,8 @@ def youtube_serp(query, *, game_title=None, limit=10, location_code=2840, langua
     Optionally filters results through is_relevant_youtube_video when game_title is set.
     Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
     """
+    if not isinstance(query, str) or not query.strip():
+        raise DataForSEOError('Provide a non-empty search query.')
     limit = max(1, min(int(limit), 25))
     payload = [{'keyword': str(query), 'location_code': int(location_code),
                 'language_code': str(language_code)}]
@@ -339,6 +341,8 @@ def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code=
 
     Filters out google.com redirect URLs. Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
     """
+    if not isinstance(query, str) or not query.strip():
+        raise DataForSEOError('Provide a non-empty search query.')
     limit = max(1, min(int(limit), 25))
     depth = max(1, min(int(depth), 20))
     payload = [{'keyword': str(query), 'location_code': int(location_code),

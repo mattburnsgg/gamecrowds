@@ -14,7 +14,7 @@ Give `--out` a path that does not exist yet. The builder never overwrites a file
 
 ## Install
 
-Open the `.mcpb` file with Claude Desktop, or drag it into Settings, then Extensions. Claude Desktop asks for one optional setting, your **YouTube Data API v3 key**, and stores it securely. Creator leads and coverage tracking need it. Comps, Steam reviews and the setup checks work without it. The [main README](../../README.md#api-keys-and-environment-variables) shows how to create a free key. Leave the field blank and GameCrowds treats it as not set.
+Open the `.mcpb` file with Claude Desktop, or drag it into Settings, then Extensions. Claude Desktop asks for one optional setting, your **YouTube Data API v3 key**, and stores it securely. Creator leads and coverage tracking need it. Comps, Steam reviews and the setup checks work without it. The [main README](../../README.md#keys-and-free-quotas) shows how to create a free key. Leave the field blank and GameCrowds treats it as not set.
 
 ## Live dossier scans
 
@@ -29,7 +29,7 @@ The extension prepares, dedupes and exports local dossiers but does not run live
 
 ## What stays with you
 
-Confirming coverage, editing comps and reviewing dossier observations happen with the `gamecrowds` command line, so Claude can suggest but not decide. To use that command line too, install GameCrowds with the steps in the [main README](../../README.md#set-up).
+Confirming coverage, editing comps and reviewing dossier observations happen with the `gamecrowds` command line, so Claude can suggest but not decide. To use that command line too, install GameCrowds with the steps in the [main README](../../README.md#quickstart-in-60-seconds).
 
 ## License
 

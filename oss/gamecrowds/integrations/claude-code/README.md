@@ -4,7 +4,7 @@ This plugin adds the GameCrowds stdio MCP server and a `find-indie-creators` ski
 
 ## Before you install
 
-The plugin starts the `gamecrowds` command, so install GameCrowds first with the steps in the [main README](../../README.md#set-up). Check that `gamecrowds status` runs in a new terminal.
+The plugin starts the `gamecrowds` command, so install GameCrowds first with the steps in the [main README](../../README.md#quickstart-in-60-seconds). Check that `gamecrowds status` runs in a new terminal.
 
 ## Install
 
@@ -19,7 +19,7 @@ Restart Claude Code, then run `/mcp` to see the `gamecrowds` server and its 17 t
 
 ## Add your free YouTube key
 
-`find_comps`, `comp_reviews` and the zero-quota checks work without a key. Creator leads and coverage tracking need a YouTube Data API v3 key on the free Google Cloud quota. The [main README](../../README.md#api-keys-and-environment-variables) shows how to create one.
+`find_comps`, `comp_reviews` and the zero-quota checks work without a key. Creator leads and coverage tracking need a YouTube Data API v3 key on the free Google Cloud quota. The [main README](../../README.md#keys-and-free-quotas) shows how to create one.
 
 Set the key in your shell before you start Claude Code. The plugin's `.mcp.json` reads it from your environment, so no key is written to any file.
 
