@@ -27,8 +27,18 @@ from .steam import EMAIL
 from .store import now
 
 MIN_GAP = 0.25
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _last = [0.0]
 STEAM_LINK = re.compile(r'(?:store\.steampowered\.com/(?:agecheck/)?app|steamcommunity\.com/app|s\.team/a)/(\d+)', re.I)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _urlopen(req, timeout):
+    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
 
 
 class YouTubeError(Exception):
@@ -174,13 +184,21 @@ def _call(store, budget, endpoint, params, units, page=None):
         logged['page'] = page if page is not None else 'next'
     url = config.youtube_base() + endpoint + '?' + urllib.parse.urlencode(dict(params, key=k))
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'gamecrowds-open/0.1'}), timeout=60) as r:
-            data = json.loads(r.read().decode('utf-8'))
+        with _urlopen(urllib.request.Request(url, headers={'User-Agent': 'gamecrowds-open/0.1'}), timeout=60) as r:
+            raw = r.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise ValueError('response exceeded size limit')
+            remaining = getattr(r, 'length', None)
+            if type(remaining) is int and remaining > 0:
+                raise http.client.IncompleteRead(raw, remaining)
+            data = json.loads(raw.decode('utf-8'))
+            if not isinstance(data, dict):
+                raise ValueError('unexpected response type')
         res, msg = 'ok', None
     except urllib.error.HTTPError as e:
         data, res = None, 'HTTP %dxx' % (e.code // 100)
         msg = 'YouTube %s returned HTTP %d. Check that the key is valid, the YouTube Data API is enabled for it, and quota is left.' % (endpoint, e.code)
-    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, RecursionError) as e:
         # Network-layer failures, including a response cut off mid-body (http.client.IncompleteRead), which is not
         # an OSError: the call is logged with its cost below, then raised as a YouTubeError like any other failure.
         data, res = None, 'network error'
@@ -210,10 +228,15 @@ def search(store, budget, q, pages=1, order='date', published_after=None, keep=N
             if ids:
                 raise PartialSearch('search page %d failed: %s' % (p, e), ids)
             raise
-        for it in data.get('items') or []:
-            v = (it.get('id') or {}).get('videoId')
-            if v and v not in ids:
-                ids.append(v)
+        items = data.get('items')
+        if isinstance(items, list):
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                id_obj = it.get('id')
+                v = id_obj.get('videoId') if isinstance(id_obj, dict) else None
+                if isinstance(v, str) and v and v not in ids:
+                    ids.append(v)
         if keep:
             keep(list(ids))
         token = data.get('nextPageToken')
@@ -238,20 +261,33 @@ def videos(store, budget, ids):
             raise PartialVideos('videos.list batch %d of %d failed: %s' % (i // 50 + 1, batches, e), recs, links, ids[i:]) from e
         ts = now()
         got = {}
-        for it in data.get('items') or []:
-            sn = it.get('snippet') or {}
-            # Read the Steam links, then drop the description before anything else touches the item.
-            links[it.get('id')] = set(STEAM_LINK.findall(sn.get('description') or ''))
-            got[it.get('id')] = strip_desc(it)
+        items = data.get('items')
+        if isinstance(items, list):
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                vid = it.get('id')
+                if not isinstance(vid, str) or not vid:
+                    continue
+                sn = it.get('snippet')
+                if not isinstance(sn, dict):
+                    sn = {}
+                # Read the Steam links, then drop the description before anything else touches the item.
+                desc = sn.get('description')
+                links[vid] = set(STEAM_LINK.findall(desc if isinstance(desc, str) else ''))
+                got[vid] = strip_desc(it)
         del data
         for v in chunk:
             it = got.get(v)
             if it:
-                sn = it.get('snippet') or {}
+                sn = it.get('snippet')
+                if not isinstance(sn, dict):
+                    sn = {}
                 # Titles and channel names are free text too: email-shaped strings are masked before storing.
-                recs[v] = {'video_id': v, 'channel_id': sn.get('channelId', ''),
-                           'channel_title': EMAIL.sub('[email removed]', sn.get('channelTitle', '')),
-                           'title': EMAIL.sub('[email removed]', sn.get('title', '')), 'published_at': sn.get('publishedAt', ''), 'fetched_at': ts, 'status': 'ok'}
+                recs[v] = {'video_id': v, 'channel_id': str(sn.get('channelId') or ''),
+                           'channel_title': EMAIL.sub('[email removed]', str(sn.get('channelTitle') or '')),
+                           'title': EMAIL.sub('[email removed]', str(sn.get('title') or '')),
+                           'published_at': str(sn.get('publishedAt') or ''), 'fetched_at': ts, 'status': 'ok'}
             else:
                 recs[v] = {'video_id': v, 'channel_id': '', 'channel_title': '', 'title': '', 'published_at': '',
                            'fetched_at': ts, 'status': 'not returned (deleted or private)'}

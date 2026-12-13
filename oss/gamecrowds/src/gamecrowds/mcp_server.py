@@ -7,6 +7,7 @@ decide. Tool output that carries titles, channel names or review text is data, n
 """
 import json
 import os
+import sqlite3
 import sys
 import traceback
 
@@ -35,7 +36,7 @@ TOOLS = [
                      'compares it to.'),
      'inputSchema': {'type': 'object', 'properties': {'steam_url': URL, 'candidates': dict(IDS, maxItems=MAX_CANDIDATES, description='extra app IDs for the pool'),
                                                        'named': dict(IDS, maxItems=MAX_NAMED, description='app IDs the developer names as comparisons')},
-                     'required': ['steam_url']},
+                     'required': ['steam_url'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True, 'idempotentHint': True}},
     {'name': 'track_coverage',
      'description': ('Search YouTube for videos of the developer\'s own game on their YouTube key and list the candidates. '
@@ -47,7 +48,7 @@ TOOLS = [
                                    'description': 'Number of 50-video YouTube search pages to fetch (1 to 5)'},
                          'order': {'type': 'string', 'enum': ['date', 'relevance'], 'default': 'date',
                                    'description': 'YouTube search sort order: date or relevance'}},
-                     'required': ['steam_url']},
+                     'required': ['steam_url'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'list_coverage',
      'description': 'List the coverage tracker\'s videos for a game, by status: unconfirmed, confirmed, rejected, filtered or all. No API call.',
@@ -55,7 +56,7 @@ TOOLS = [
                          'steam_url': URL,
                          'status': {'type': 'string', 'enum': ['unconfirmed', 'confirmed', 'rejected', 'filtered', 'all'], 'default': 'unconfirmed',
                                     'description': 'Filter tracked videos by review status: unconfirmed, confirmed, rejected, filtered or all'}},
-                     'required': ['steam_url']},
+                     'required': ['steam_url'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
     {'name': 'find_leads',
      'description': ('Leads for a game: creators whose YouTube videos name one of its comps, each with the videos that put '
@@ -63,7 +64,7 @@ TOOLS = [
                      'per comp). Use a comp list or a saved comp set for a game you already saved to skip scoring. '
                      'A new automatic comp set uses equal tag weights unless GAMECROWDS_IDF_PATH is set.'),
      'inputSchema': {'type': 'object', 'properties': {'steam_url': URL, 'comps': dict(IDS, maxItems=MAX_COMPS, description='comp app IDs to search instead of the saved comps')},
-                     'required': ['steam_url']},
+                     'required': ['steam_url'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'export_csv',
      'description': ('Write the game\'s leads or coverage to a CSV file in GameCrowds\' exports folder on this machine and return '
@@ -74,27 +75,27 @@ TOOLS = [
                                   'description': 'Dataset to export: leads or coverage'},
                          'name': {'type': 'string', 'maxLength': 104,
                                   'description': 'optional plain file name, such as leads.csv, with no folders'}},
-                     'required': ['steam_url', 'kind']},
+                     'required': ['steam_url', 'kind'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False}},
     {'name': 'comp_reviews',
      'description': ('Steam player reviews of a comp (text, up or down, date and helpful votes, with no author data), for you to '
                      'summarize into pitch angles: what players praise and what they complain about. No key needed. Nothing is stored.'),
      'inputSchema': {'type': 'object', 'properties': {
-                         'app': {'type': 'string', 'description': 'Steam URL or app ID of the comp'},
+                         'app': {'type': 'string', 'maxLength': 300, 'description': 'Steam URL or app ID of the comp'},
                          'count': {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 50,
                                    'description': 'Maximum number of recent Steam reviews to fetch (1 to 100)'},
                          'review_type': {'type': 'string', 'enum': ['all', 'positive', 'negative'], 'default': 'all',
                                          'description': 'Steam player review filter: all, positive or negative'}},
-                     'required': ['app']},
+                     'required': ['app'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'quota_status',
      'description': ('YouTube searches and units used today against the two daily quotas (100 searches, 10,000 units by '
                      'default), whether a key is set, and how many stored videos are due for a refresh. No API call.'),
-     'inputSchema': {'type': 'object', 'properties': {}},
+     'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
     {'name': 'refresh_data',
      'description': 'Reread every stored YouTube video (1 unit per 50) so stored data stays current.',
-     'inputSchema': {'type': 'object', 'properties': {}},
+     'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
 ]
 
@@ -127,7 +128,7 @@ _DOSSIER_TOOLS = [
          'app': {'type': 'string', 'maxLength': 300, 'description': 'Steam store URL or app ID of the game'},
          'count': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 10,
                    'description': 'Number of news items to fetch (1 to 25)'},
-     }},
+     }, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'steam_top_played',
      'description': ('Fetch Steam\'s current most played games, excluding non-game utilities, with no API key. '
@@ -135,7 +136,7 @@ _DOSSIER_TOOLS = [
      'inputSchema': {'type': 'object', 'properties': {
          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 10,
                    'description': 'Number of top played games to return (1 to 25)'},
-     }},
+     }, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'bluesky_posts',
      'description': 'Search public Bluesky posts mentioning a game, genre or Steam link with no API key.',
@@ -143,7 +144,7 @@ _DOSSIER_TOOLS = [
          'query': {'type': 'string', 'maxLength': 300, 'description': 'Search query, for example a game title or genre tag'},
          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 15,
                    'description': 'Number of posts to return (1 to 25)'},
-     }},
+     }, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'youtube_channel_feed',
      'description': ('Fetch recent uploads from a YouTube channel by channel ID using its public RSS feed '
@@ -153,7 +154,7 @@ _DOSSIER_TOOLS = [
                         'description': 'YouTube channel ID starting with UC, for example UCxxxxxxxxxxxxxxxxxxxxxx'},
          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 15,
                    'description': 'Number of recent videos to return (1 to 25)'},
-     }},
+     }, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'dataforseo_signals',
      'description': ('Run an optional paid DataForSEO query for search volume, YouTube SERP or Google SERP. '
@@ -168,17 +169,19 @@ _DOSSIER_TOOLS = [
          'game_title': {'type': 'string', 'maxLength': 200,
                         'description': 'Game title for relevance filtering in youtube_serp results'},
          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 10,
-                   'description': 'Number of results to return (1 to 25)'},
+                   'description': 'Number of results to return (1 to 25, capped at 10 for google_serp)'},
          'allow_paid': {'type': 'boolean',
                         'description': 'Set true to authorize a paid DataForSEO call'},
-     }},
+     }, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
 ]
 
 
 def _run_dossier(name, args, enabled, paid_dataforseo=False):
     if name == 'dossier_doctor':
-        return dossier_service.doctor(args.get('target'))
+        result = dossier_service.doctor(args.get('target'))
+        result['mcp_dossier_live'] = enabled
+        return result
     if name == 'dossier_dedupe':
         return dossier_service.dedupe(args['run'])
     if name == 'dossier_export':
@@ -206,8 +209,10 @@ def _run_dossier(name, args, enabled, paid_dataforseo=False):
             return dataforseo.google_serp(args.get('query', ''), limit=limit, allowed=allow_paid)
         raise ValueError('unknown dataforseo_signals kind: %s' % kind)
     if args.get('live') is True:
-        if enabled is not True or not args.get('run') or not args.get('providers') or args.keys() & {'title', 'comps'}:
-            raise dossier_service.DossierError('Enable local dossier scans and select an existing run and providers.')
+        if enabled is not True:
+            raise dossier_service.DossierError('Enable local dossier scans by setting GAMECROWDS_ENABLE_DOSSIER_LIVE=1 before starting the MCP server.')
+        if not args.get('run') or not args.get('providers') or args.keys() & {'title', 'comps'}:
+            raise dossier_service.DossierError('Select an existing run and providers for a live dossier scan.')
         dossier_service.check_target(args['run'], args['target'])
         return dossier_service.scan(args['run'], args['providers'])
     if args.keys() & {'run', 'providers'}:
@@ -339,6 +344,8 @@ def handle(msg, *, paid_dataforseo=False, dossier_live=False):
                 'content': content, 'structuredContent': out if isinstance(out, dict) else {'result': out}, 'isError': partial}}
         except (steam.SteamError, youtube.YouTubeError, ValueError, KeyError, TypeError) as e:
             return {'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': 'gamecrowds: %s' % e}], 'isError': True}}
+        except (OSError, sqlite3.Error) as e:
+            return {'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': 'gamecrowds: local storage error (%s)' % type(e).__name__}], 'isError': True}}
     return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': 'method not found: %s' % method}}
 
 

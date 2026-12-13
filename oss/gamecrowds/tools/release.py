@@ -99,6 +99,7 @@ FILES = (
     "tests/test_round4.py",
     "tests/test_rules.py",
     "tests/test_service.py",
+    "tests/test_track87_hardening.py",
     "tests/test_youtube_client.py",
     "tools/build_mcpb.py",
     "tools/installed_smoke.py",

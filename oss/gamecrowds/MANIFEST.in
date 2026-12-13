@@ -50,6 +50,7 @@ include tests/test_round3.py
 include tests/test_round4.py
 include tests/test_rules.py
 include tests/test_service.py
+include tests/test_track87_hardening.py
 include tests/test_youtube_client.py
 include tools/build_mcpb.py
 include tools/installed_smoke.py

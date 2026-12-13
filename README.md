@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Find YouTubers and Twitch streamers who covered games like yours, with direct links to the videos that prove it. A verifiable creator shortlist with zero scraped email lists, built as an open-source local CLI and MCP server with 17 local tools.
+  Find YouTubers and Twitch streamers who covered games like yours, with direct links to the videos that prove it. A verifiable creator shortlist with zero scraped email lists, built as an open-source local CLI and MCP server with 17 tools.
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
   <img alt="Python 3.10 or later" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-2ea44f">
   <img alt="MCP tools: 17" src="https://img.shields.io/badge/MCP%20tools-17-1b7f4c">
-  <img alt="Offline tests: 345" src="https://img.shields.io/badge/offline%20tests-345-1b7f4c">
+  <img alt="Offline tests: 373" src="https://img.shields.io/badge/offline%20tests-373-1b7f4c">
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
-GameCrowds is an open-source local Python CLI and local stdio MCP server with 17 tools for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
+GameCrowds is an open-source local Python CLI and stdio MCP server with 17 tools for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
 
 ## See a real result first
 
@@ -38,7 +38,7 @@ At [gamecrowds.com](https://gamecrowds.com), you can browse featured game dossie
   <img src="oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
 </p>
 
-GameCrowds is built as a high-precision shortlist you can verify yourself, not a claim of a complete creator database. In the latest horror benchmark ([BENCHMARK.md](oss/gamecrowds/BENCHMARK.md), Test 4 v6), 35 of 35 top picks were rated relevant with 0 of 66 wrong-game proofs and a clean no-hit pass, while finding 5 of 136 known creators.
+GameCrowds is built as a high-precision shortlist you can verify yourself, not a claim of a complete creator database. In the latest horror benchmark ([BENCHMARK.md](oss/gamecrowds/BENCHMARK.md), Test 4 v6), 35 of 35 top picks were rated relevant with 0 of 66 wrong-game proofs and 0 false matches on games with no coverage, while finding 5 of 136 known creators.
 
 ## Quickstart
 
@@ -144,7 +144,7 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Local-first, with clear data boundaries.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
 - **Made for AI tools.** A native MCP server with 17 tools, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
-- **Tested offline.** 345 tests run against a local stand-in for Steam and YouTube, with no network access.
+- **Tested offline.** 373 tests run against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
@@ -158,7 +158,7 @@ Benchmark behavior and misses are documented in [benchmark results](oss/gamecrow
 
 ## Use it with your AI tool
 
-GameCrowds runs locally as a local stdio MCP server with 17 tools (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
+GameCrowds runs as a local stdio MCP server with 17 tools (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
   <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local dossier, and optional paid DataForSEO" width="820">
@@ -443,7 +443,7 @@ The suite runs against a local test server that imitates Steam and YouTube (`tes
 python -I -B tools/release.py verify /absolute/path/to/gamecrowds-candidate --wheels /absolute/path/to/build-wheels
 ```
 
-`verify` stages the allowlisted files, builds and inspects the wheel and source archive offline, installs the wheel into a fresh environment and runs the suite. For file-set validation alone, run `stage DESTINATION` or `check CANDIDATE`. See [package contents and provenance](oss/gamecrowds/PACKAGE-CONTENTS.md). For an editable development install, run `python -m pip install --no-deps --no-build-isolation -e .` inside `oss/gamecrowds`.
+`verify` stages the allowlisted files, builds and inspects the wheel and source archive offline, installs the wheel into a fresh environment and runs the suite. For file-set validation alone, run `stage DESTINATION` or `check CANDIDATE`. See [package contents](oss/gamecrowds/PACKAGE-CONTENTS.md). For an editable development install, run `python -m pip install --no-deps --no-build-isolation -e .` inside `oss/gamecrowds`.
 
 ## License
 

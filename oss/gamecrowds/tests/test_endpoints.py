@@ -1,9 +1,9 @@
 """Offline tests for the five new keyless and optional-paid endpoints added in Track 75:
 steam_news, steam_top_played, bluesky_posts, youtube_channel_feed and dataforseo_signals.
 
-No live network calls: Steam calls mock steam._get directly; Bluesky, YouTube RSS and
-DataForSEO calls mock urllib.request.urlopen. The socket guard in helpers.py enforces the
-no-live-network rule for any path that escapes the mocks.
+No live network calls: Steam calls mock steam._get directly; Bluesky and YouTube RSS calls
+mock module _urlopen helpers, and DataForSEO calls mock _post_tier1. The socket guard in
+helpers.py enforces the no-live-network rule for any path that escapes the mocks.
 """
 import json
 import os
@@ -187,7 +187,7 @@ class BlueskyPostsTest(unittest.TestCase):
 
     def _call(self, posts, query='test', limit=5):
         raw = json.dumps({'posts': posts}).encode('utf-8')
-        with mock.patch('urllib.request.urlopen', return_value=_mock_urlopen(raw)):
+        with mock.patch.object(bluesky, '_urlopen', return_value=_mock_urlopen(raw)):
             with mock.patch.dict(os.environ, {'GAMECROWDS_BLUESKY_BASE': 'http://127.0.0.1:1/fake/'}):
                 return bluesky.search_posts(query, limit=limit)
 
@@ -221,7 +221,7 @@ class BlueskyPostsTest(unittest.TestCase):
 
     def test_http_error_raises_bluesky_error(self):
         err = urllib.error.HTTPError(None, 429, 'Too Many Requests', {}, None)
-        with mock.patch('urllib.request.urlopen', side_effect=err):
+        with mock.patch.object(bluesky, '_urlopen', side_effect=err):
             with mock.patch.dict(os.environ, {'GAMECROWDS_BLUESKY_BASE': 'http://127.0.0.1:1/fake/'}):
                 with self.assertRaises(bluesky.BlueskyError) as ctx:
                     bluesky.search_posts('test')
@@ -229,7 +229,7 @@ class BlueskyPostsTest(unittest.TestCase):
 
     def test_response_too_large_raises_bluesky_error(self):
         big = b'x' * (bluesky.MAX_RESPONSE_BYTES + 2)
-        with mock.patch('urllib.request.urlopen', return_value=_mock_urlopen(big)):
+        with mock.patch.object(bluesky, '_urlopen', return_value=_mock_urlopen(big)):
             with mock.patch.dict(os.environ, {'GAMECROWDS_BLUESKY_BASE': 'http://127.0.0.1:1/fake/'}):
                 with self.assertRaises(bluesky.BlueskyError):
                     bluesky.search_posts('test')
@@ -242,7 +242,7 @@ class BlueskyPostsTest(unittest.TestCase):
 class YouTubeRSSTest(unittest.TestCase):
 
     def _call(self, raw_bytes, channel_id=_CHANNEL_ID, limit=5):
-        with mock.patch('urllib.request.urlopen', return_value=_mock_urlopen(raw_bytes)):
+        with mock.patch.object(youtube_rss, '_urlopen', return_value=_mock_urlopen(raw_bytes)):
             with mock.patch.dict(os.environ, {'GAMECROWDS_YT_RSS_BASE': 'http://127.0.0.1:1/fake'}):
                 return youtube_rss.channel_feed(channel_id, limit=limit)
 
@@ -291,7 +291,7 @@ class YouTubeRSSTest(unittest.TestCase):
 
     def test_http_error_raises_rss_error(self):
         err = urllib.error.HTTPError(None, 404, 'Not Found', {}, None)
-        with mock.patch('urllib.request.urlopen', side_effect=err):
+        with mock.patch.object(youtube_rss, '_urlopen', side_effect=err):
             with mock.patch.dict(os.environ, {'GAMECROWDS_YT_RSS_BASE': 'http://127.0.0.1:1/fake'}):
                 with self.assertRaises(youtube_rss.YouTubeRSSError) as ctx:
                     youtube_rss.channel_feed(_CHANNEL_ID)
@@ -395,7 +395,7 @@ class DataForSEOTier1Test(unittest.TestCase):
 
         def capture(path, payload_list, *, allowed=False):
             captured['payload'] = payload_list
-            return {'tasks': [], 'cost': 0}
+            return {'status_code': 20000, 'tasks_error': 0, 'tasks': [], 'cost': 0}
 
         with mock.patch.object(dataforseo, '_post_tier1', side_effect=capture):
             dataforseo.youtube_serp('test', allowed=True)
@@ -462,7 +462,7 @@ class McpDispatchTest(unittest.TestCase):
             'record': {'text': 'Cool!', 'createdAt': '2026-11-01T00:00:00Z'},
             'likeCount': 1, 'repostCount': 0, 'replyCount': 0,
         }]}).encode('utf-8')
-        with mock.patch('urllib.request.urlopen', return_value=_mock_urlopen(raw)):
+        with mock.patch.object(bluesky, '_urlopen', return_value=_mock_urlopen(raw)):
             with mock.patch.dict(os.environ, {'GAMECROWDS_BLUESKY_BASE': 'http://127.0.0.1:1/fake/'}):
                 r = self._call('bluesky_posts', {'query': 'indie game', 'limit': 5})
         self.assertFalse(r['result']['isError'], r)
@@ -470,7 +470,7 @@ class McpDispatchTest(unittest.TestCase):
 
     def test_youtube_channel_feed_dispatches(self):
         xml = _atom_xml('My Channel')
-        with mock.patch('urllib.request.urlopen', return_value=_mock_urlopen(xml)):
+        with mock.patch.object(youtube_rss, '_urlopen', return_value=_mock_urlopen(xml)):
             with mock.patch.dict(os.environ, {'GAMECROWDS_YT_RSS_BASE': 'http://127.0.0.1:1/fake'}):
                 r = self._call('youtube_channel_feed', {'channel_id': _CHANNEL_ID, 'limit': 5})
         self.assertFalse(r['result']['isError'], r)

@@ -1,6 +1,7 @@
 """The gamecrowds command-line tool. Run `gamecrowds --help`."""
 import argparse
 import json
+import sqlite3
 import sys
 
 from . import __version__, bluesky, dataforseo, dossier_service, idf, service, steam, youtube, youtube_rss
@@ -237,7 +238,7 @@ def build_parser():
 
     s = sub.add_parser('serp-google', help='Google organic SERP results for a query via DataForSEO (requires --live --allow-paid)')
     s.add_argument('query', help='search query')
-    s.add_argument('--limit', type=int, default=10, help='number of results to return (1 to 25, default 10)')
+    s.add_argument('--limit', type=int, default=10, help='number of results to return (1 to 10, default 10)')
     s.add_argument('--live', action='store_true', help='make a live DataForSEO call (requires --allow-paid)')
     s.add_argument('--allow-paid', action='store_true', help='authorize a paid DataForSEO call')
 
@@ -290,6 +291,9 @@ def _dossier_command(args):
         return 0
     except (dossier_service.DossierError, dossier_service.store.DossierStoreError, idf.IDFError) as error:
         print('gamecrowds: %s' % error, file=sys.stderr)
+        return 1
+    except (OSError, sqlite3.Error) as error:
+        print('gamecrowds: local storage error (%s)' % type(error).__name__, file=sys.stderr)
         return 1
 
 
@@ -406,6 +410,9 @@ def main(argv=None):
                 dataforseo.DataForSEOError) as e:
             print('gamecrowds: %s' % e, file=sys.stderr)
             return 1
+        except (OSError, sqlite3.Error) as e:
+            print('gamecrowds: local storage error (%s)' % type(e).__name__, file=sys.stderr)
+            return 1
         return 0
 
     if args.cmd == 'reviews':
@@ -445,8 +452,9 @@ def main(argv=None):
         print('gamecrowds: %s' % error, file=sys.stderr)
         return 1
 
-    store = Store()
+    store = None
     try:
+        store = Store()
         if args.cmd == 'comps':
             r = service.find_comps(store, args.steam_url, args.candidates, args.named, scoring=scoring)
             _print_json(r) if args.json else _show_comps(r)
@@ -524,8 +532,12 @@ def main(argv=None):
     except (steam.SteamError, youtube.YouTubeError, ValueError) as e:
         print('gamecrowds: %s' % e, file=sys.stderr)
         return 1
+    except (OSError, sqlite3.Error) as e:
+        print('gamecrowds: local storage error (%s)' % type(e).__name__, file=sys.stderr)
+        return 1
     finally:
-        store.close()
+        if store is not None:
+            store.close()
 
 
 if __name__ == '__main__':

@@ -2,6 +2,7 @@
 Tier-1 live calls (search volume, YouTube SERP, Google SERP) require explicit opt-in
 via GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True in each call."""
 from datetime import datetime, timezone
+import http.client
 import json
 import ntpath
 import os
@@ -27,6 +28,15 @@ DEVICE_NAME = re.compile(r"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9Â
 
 class DataForSEOError(ValueError):
     """A safe operation or response error for a terminal or AI client."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _urlopen(req, timeout):
+    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
 
 
 def decode_json(raw):
@@ -243,16 +253,48 @@ def _post_tier1(path, payload_list, *, allowed=False):
         method='POST',
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with _urlopen(req, timeout=30) as r:
             raw = r.read(_MAX_POST_BYTES + 1)
+            remaining = getattr(r, 'length', None)
+            if len(raw) <= _MAX_POST_BYTES and type(remaining) is int and remaining > 0:
+                raise http.client.IncompleteRead(raw, remaining)
     except urllib.error.HTTPError as e:
         raise DataForSEOError('DataForSEO %s returned HTTP %d' % (path, e.code))
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, RecursionError) as e:
         raise DataForSEOError('DataForSEO %s: network error (%s)' % (
             path, type(getattr(e, 'reason', None) or e).__name__))
     if len(raw) > _MAX_POST_BYTES:
         raise DataForSEOError('DataForSEO response exceeded 2 MiB')
     return decode_json(raw)
+
+
+def _check_tier1_envelope(result):
+    """Validate a tier-1 response envelope. Raises DataForSEOError on mismatch."""
+    if not isinstance(result, dict):
+        raise DataForSEOError('DataForSEO returned an unexpected response format.')
+    if not envelope_value(result.get('status_code'), 20000):
+        raise DataForSEOError('DataForSEO reported an error in the response.')
+    if not envelope_value(result.get('tasks_error'), 0):
+        raise DataForSEOError('DataForSEO reported task errors in the response.')
+    tasks = result.get('tasks')
+    if tasks is not None and not isinstance(tasks, list):
+        raise DataForSEOError('DataForSEO returned an unexpected response format.')
+    for task in (tasks or []):
+        if not isinstance(task, dict) or not envelope_value(task.get('status_code'), 20000):
+            raise DataForSEOError('DataForSEO reported a task-level error.')
+
+
+def _safe_int(value, default=0):
+    if isinstance(value, bool):
+        return default
+    try:
+        return int(value or default)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _safe_cost(value):
+    return float(value) if type(value) in (int, float) and 0 <= value <= float_info.max else 0.0
 
 
 def search_volume(keywords, *, location_code=2840, language_code='en', allowed=False):
@@ -261,33 +303,45 @@ def search_volume(keywords, *, location_code=2840, language_code='en', allowed=F
     Requires GAMECROWDS_ENABLE_PAID_LIVE=1 and allow_paid=True.
     Returns mode, endpoint, cost and a list of keyword metrics.
     """
-    cleaned = [str(k).strip() for k in (keywords or []) if str(k).strip()][:100]
+    cleaned = [str(k).strip() for k in (keywords or []) if str(k).strip()]
     if not cleaned:
         raise DataForSEOError('Provide at least one keyword for a search volume lookup.')
+    if len(cleaned) > 100:
+        raise DataForSEOError('Provide at most 100 keywords per search volume lookup.')
     payload = [{'keywords': cleaned, 'location_code': int(location_code),
                 'language_code': str(language_code)}]
     result = _post_tier1('v3/keywords_data/google_ads/search_volume/live', payload, allowed=allowed)
+    _check_tier1_envelope(result)
     items = []
     for task in (result.get('tasks') or []):
-        for res in (task.get('result') or []):
-            for item in (res.get('items') or []) if isinstance(res, dict) else []:
+        if not isinstance(task, dict):
+            continue
+        task_results = task.get('result')
+        if not isinstance(task_results, list):
+            continue
+        for res in task_results:
+            res_items = res.get('items') if isinstance(res, dict) else None
+            if not isinstance(res_items, list):
+                continue
+            for item in res_items:
+                if not isinstance(item, dict):
+                    continue
                 keyword = str(item.get('keyword') or '')
                 monthly = item.get('monthly_searches') or []
                 peak = None
-                if monthly:
+                if isinstance(monthly, list) and monthly:
                     try:
-                        peak = max(monthly, key=lambda x: x.get('search_volume') or 0)
+                        peak = max(monthly, key=lambda x: _safe_int(x.get('search_volume') if isinstance(x, dict) else 0))
                     except (TypeError, ValueError):
                         peak = None
                 items.append({
                     'keyword': keyword,
-                    'monthly_searches': int(item.get('search_volume') or 0),
-                    'peak_month': ('%04d-%02d' % (peak['year'], peak['month'])) if peak else None,
-                    'peak_volume': int(peak.get('search_volume') or 0) if peak else 0,
+                    'monthly_searches': _safe_int(item.get('search_volume')),
+                    'peak_month': ('%04d-%02d' % (_safe_int(peak.get('year')), _safe_int(peak.get('month')))) if isinstance(peak, dict) else None,
+                    'peak_volume': _safe_int(peak.get('search_volume')) if isinstance(peak, dict) else 0,
                     'competition': str(item.get('competition_level') or ''),
                 })
-    cost = result.get('cost')
-    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    cost_usd = _safe_cost(result.get('cost'))
     return {'mode': 'live', 'endpoint': 'google_ads_search_volume', 'cost_usd': cost_usd, 'items': items}
 
 
@@ -305,31 +359,44 @@ def youtube_serp(query, *, game_title=None, limit=10, location_code=2840, langua
                 'language_code': str(language_code)}]
     # NOTE: 'depth' is intentionally omitted for YouTube SERP (DataForSEO returns 40501 otherwise)
     result = _post_tier1('v3/serp/youtube/organic/live/advanced', payload, allowed=allowed)
+    _check_tier1_envelope(result)
     videos = []
     for task in (result.get('tasks') or []):
-        for res in (task.get('result') or []):
-            for item in (res.get('items') or []) if isinstance(res, dict) else []:
-                if item.get('type') != 'video':
+        if not isinstance(task, dict):
+            continue
+        task_results = task.get('result')
+        if not isinstance(task_results, list):
+            continue
+        for res in task_results:
+            res_items = res.get('items') if isinstance(res, dict) else None
+            if not isinstance(res_items, list):
+                continue
+            for item in res_items:
+                if not isinstance(item, dict) or item.get('type') != 'video':
                     continue
-                title = str(item.get('title') or '')
+                title = EMAIL.sub('[email removed]', str(item.get('title') or '')[:300])
                 if game_title and not is_relevant_youtube_video(title, game_title):
                     continue
-                url = str(item.get('url') or '')
+                url_raw = str(item.get('url') or '')
+                validated = link_and_domain(url_raw, ())
+                if not validated:
+                    continue
+                url = validated[0]
                 # Scrub emails from description
                 desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
+                channel = EMAIL.sub('[email removed]', str(item.get('channel') or '')[:200])
                 videos.append({
-                    'title': title[:300],
+                    'title': title,
                     'url': url,
-                    'channel': str(item.get('channel') or '')[:200],
+                    'channel': channel,
                     'description': desc[:400],
-                    'views': int(item.get('views_count') or item.get('views') or 0),
+                    'views': _safe_int(item.get('views_count') or item.get('views')),
                 })
                 if len(videos) >= limit:
                     break
             if len(videos) >= limit:
                 break
-    cost = result.get('cost')
-    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    cost_usd = _safe_cost(result.get('cost'))
     return {'mode': 'live', 'endpoint': 'youtube_organic_serp', 'cost_usd': cost_usd, 'videos': videos}
 
 
@@ -343,24 +410,33 @@ def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code=
     """
     if not isinstance(query, str) or not query.strip():
         raise DataForSEOError('Provide a non-empty search query.')
-    limit = max(1, min(int(limit), 25))
+    limit = max(1, min(int(limit), 10))
     depth = max(1, min(int(depth), 20))
     payload = [{'keyword': str(query), 'location_code': int(location_code),
                 'language_code': str(language_code), 'depth': depth}]
     result = _post_tier1('v3/serp/google/organic/live/advanced', payload, allowed=allowed)
+    _check_tier1_envelope(result)
     results = []
     for task in (result.get('tasks') or []):
-        for res in (task.get('result') or []):
-            for item in (res.get('items') or []) if isinstance(res, dict) else []:
-                if item.get('type') != 'organic':
+        if not isinstance(task, dict):
+            continue
+        task_results = task.get('result')
+        if not isinstance(task_results, list):
+            continue
+        for res in task_results:
+            res_items = res.get('items') if isinstance(res, dict) else None
+            if not isinstance(res_items, list):
+                continue
+            for item in res_items:
+                if not isinstance(item, dict) or item.get('type') != 'organic':
                     continue
-                url = str(item.get('url') or '')
-                if _GOOGLE_REDIRECT.match(url):
+                url_raw = str(item.get('url') or '')
+                if _GOOGLE_REDIRECT.match(url_raw):
                     continue
-                try:
-                    domain = urlsplit(url).hostname or ''
-                except (ValueError, AttributeError):
-                    domain = ''
+                validated = link_and_domain(url_raw, ())
+                if not validated:
+                    continue
+                url, domain = validated
                 title = EMAIL.sub('[email removed]', str(item.get('title') or '')[:300])
                 desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
                 results.append({
@@ -373,6 +449,5 @@ def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code=
                     break
             if len(results) >= limit:
                 break
-    cost = result.get('cost')
-    cost_usd = float(cost) if isinstance(cost, (int, float)) else 0.0
+    cost_usd = _safe_cost(result.get('cost'))
     return {'mode': 'live', 'endpoint': 'google_organic_serp', 'cost_usd': cost_usd, 'results': results}
