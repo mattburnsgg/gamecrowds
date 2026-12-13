@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Find creators who covered comparable Steam games. Local CLI, 17 MCP tools, zero runtime dependencies, AGPL-3.0." width="880">
+  <img src="oss/gamecrowds/docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Get more wishlists without the guesswork. Find YouTubers and streamers who'll actually want to cover your game. Open-source CLI, 17 local MCP tools, AGPL-3.0." width="880">
 </p>
 
 <p align="center">
-  Paste a Steam link. GameCrowds finds comparable games, lists the YouTube and Twitch creators who covered them with the video link and publish date for each, and builds a local dossier you can export.
+  Get more wishlists without the guesswork. Paste your Steam link or similar games on Steam, and GameCrowds finds YouTubers and Twitch streamers who'll actually want to cover your game, with direct links to their videos and zero scraped email lists.
 </p>
 
 <p align="center">
