@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Get more wishlists without the guesswork. Find YouTubers and streamers who'll actually want to cover your game. Open-source CLI, 17 local MCP tools, AGPL-3.0." width="880">
+  <img src="docs/assets/gamecrowds-hero-banner.webp" alt="GameCrowds. Find creators who covered games like yours. See the videos that prove it. Open-source CLI, 17 local MCP tools, AGPL-3.0-or-later." width="880">
 </p>
 
 <p align="center">
-  Get more wishlists without the guesswork. Paste your Steam link or similar games on Steam, and GameCrowds finds YouTubers and Twitch streamers who'll actually want to cover your game, with direct links to their videos and zero scraped email lists.
+  Find YouTubers and Twitch streamers who covered games like yours, with direct links to the videos that prove it. A verifiable creator shortlist with zero scraped email lists, built as an open-source local CLI and MCP server with 17 local tools.
 </p>
 
 <p align="center">
@@ -15,16 +15,32 @@
 </p>
 
 <p align="center">
-  <a href="#quickstart-in-60-seconds">Quickstart</a> ·
+  <a href="https://gamecrowds.com/game/hozy/">See a real example</a> ·
+  <a href="#quickstart">Quickstart</a> ·
   <a href="#use-it-with-your-ai-tool">AI tools and MCP</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#for-builders-and-contributors">For contributors</a> ·
+  <a href="BENCHMARK.md">Benchmark</a> ·
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
 GameCrowds is an open-source local Python CLI and local stdio MCP server with 17 tools for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
 
-## Quickstart in 60 seconds
+## See a real result first
+
+Before installing anything, check a live dossier: [Hozy on gamecrowds.com](https://gamecrowds.com/game/hozy/) (every creator card links straight to the real YouTube or Twitch coverage behind the match).
+
+<p align="center">
+  <img src="docs/assets/web-game-dossier.png" alt="gamecrowds.com game dossier page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
+</p>
+
+At [gamecrowds.com](https://gamecrowds.com), you can browse featured game dossiers and free browser tools with no install, with a waitlist for hosted live lookups. The open-source CLI and MCP server below run locally on your own keys:
+
+<p align="center">
+  <img src="docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
+</p>
+
+GameCrowds is built as a high-precision shortlist you can verify yourself, not a claim of a complete creator database. In the latest horror benchmark ([BENCHMARK.md](BENCHMARK.md), Test 4 v6), 35 of 35 top picks were rated relevant with 0 of 66 wrong-game proofs and a clean no-hit pass, while finding 5 of 136 known creators.
+
+## Quickstart
 
 You need Python 3.10 or later, Git and [pipx](https://pipx.pypa.io/stable/installation/).
 
@@ -32,10 +48,12 @@ You need Python 3.10 or later, Git and [pipx](https://pipx.pypa.io/stable/instal
 git clone https://github.com/mattburnsgg/gamecrowds.git
 pipx install ./gamecrowds/oss/gamecrowds
 gamecrowds doctor
-gamecrowds comps https://store.steampowered.com/app/<your app id>/
+gamecrowds comps https://store.steampowered.com/app/1145350/
 ```
 
-`doctor` checks your setup and makes zero API calls. `comps` needs no key at all. Here is `comps` against the offline test stand-in, which serves an invented horror game:
+Replace `1145350` with any Steam app ID or store link from a similar game.
+
+`doctor` checks your setup and makes zero API calls. `comps` needs no key at all. Here is `comps` against the offline test fixture (`Lantern Hollow`, an invented horror game):
 
 ```text
 Comps for Lantern Hollow (app 9100001). Comps are suggestions from Steam tags: edit before use.
@@ -61,23 +79,13 @@ Add games from Steam's own list with --candidates: https://store.steampowered.co
 Edit the comps in use: gamecrowds edit-comps 9100001 --add <app id> --remove <app id>
 ```
 
-The same run in a terminal, with equal tag weights and the scoring note under the first line:
+The same offline test fixture run (`Lantern Hollow`) in a terminal, with equal tag weights and the scoring note under the first line:
 
 <p align="center">
-  <img src="docs/assets/cli-comps.png" alt="Terminal output of gamecrowds comps for the invented game Lantern Hollow, scored with equal tag weights, with five comps marked for leads" width="760">
+  <img src="docs/assets/cli-comps.png" alt="Terminal output of gamecrowds comps for the offline test fixture Lantern Hollow, scored with equal tag weights, with five comps marked for leads" width="760">
 </p>
 
-Add a YouTube key and run `gamecrowds leads <your app id>` for the creators who covered those comps. The [keys section](#keys-and-free-quotas) covers where to get one.
-
-The hosted companion at [gamecrowds.com](https://gamecrowds.com) gives you Steam lookups in the browser with no install. The open-source CLI and MCP server run locally on your own keys:
-
-<p align="center">
-  <img src="docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
-</p>
-
-<p align="center">
-  <img src="docs/assets/web-game-dossier.png" alt="gamecrowds.com game dossier page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
-</p>
+Add a YouTube key and run `gamecrowds leads 1145350` for the creators who covered those comps. The [keys section](#keys-and-free-quotas) covers where to get one.
 
 <details>
 <summary>Verified staged source install</summary>
@@ -297,17 +305,17 @@ Optional environment entries you can add alongside `GAMECROWDS_YOUTUBE_API_KEY` 
 
 ## Use it from the command line
 
-```text
-gamecrowds comps https://store.steampowered.com/app/<your app id>/
-gamecrowds edit-comps <your app id> --add <app id> --remove <app id>
-gamecrowds track <your app id>
-gamecrowds confirm <your app id> <video link> --stage demo --format "first look" --language en
-gamecrowds leads <your app id>
-gamecrowds export <your app id> leads
-gamecrowds reviews <comp app id>
+```sh
+gamecrowds comps https://store.steampowered.com/app/1145350/
+gamecrowds edit-comps 1145350 --add 1145360 --remove 1234560
+gamecrowds track 1145350
+gamecrowds confirm 1145350 "https://www.youtube.com/watch?v=VIDEO_ID" --stage demo --format "first look" --language en
+gamecrowds leads 1145350
+gamecrowds export 1145350 leads
+gamecrowds reviews 1145360
 ```
 
-Pass `--candidates <id> ...` with titles from your game's Steam "More Like This" row and `--named <id> ...` for titles you directly compare yours against. Prefix any command with `--json` for machine-readable output, or run `gamecrowds --help` for the full list.
+Pass `--candidates APP_ID ...` with titles from your game's Steam "More Like This" row and `--named APP_ID ...` for titles you directly compare yours against. Prefix any command with `--json` for machine-readable output, or run `gamecrowds --help` for the full list.
 
 ### Prepare and export a local dossier
 
