@@ -127,17 +127,17 @@ def build_parser():
     s.add_argument('--comps', nargs='*', help='app ids to search instead of the saved comps')
     s.add_argument('--budget', type=int)
 
-    s = sub.add_parser('export', help='write a leads or coverage CSV, or export a local dossier')
-    s.add_argument('steam_url', metavar='GAME_OR_RUN', help='Steam URL or AppID for leads and coverage, run ID for dossier')
+    s = sub.add_parser('export', help='write a leads or coverage CSV, or export a local game report')
+    s.add_argument('steam_url', metavar='GAME_OR_RUN', help='Steam URL or app ID for leads and coverage, run ID for a local report')
     s.add_argument('kind', choices=['leads', 'coverage', 'dossier'])
-    s.add_argument('--out', help='output path. Legacy CSV defaults to the exports folder. Dossier defaults to stdout')
+    s.add_argument('--out', help='output path. Legacy CSV defaults to the exports folder. Local report defaults to stdout')
     s.add_argument('--format', choices=['json', 'csv', 'markdown'])
-    s.add_argument('--as-of', help='dossier view time as YYYY-MM-DDTHH:MM:SSZ, current permissions still apply')
+    s.add_argument('--as-of', help='report view time as YYYY-MM-DDTHH:MM:SSZ, current permissions still apply')
 
-    s = sub.add_parser('doctor', help='check local dossier setup and estimated request limits without calling providers')
+    s = sub.add_parser('doctor', help='check local report setup and estimated request limits without calling providers')
     s.add_argument('target', nargs='?')
 
-    s = sub.add_parser('scan', help='prepare or run a local dossier with three to five reviewed comps')
+    s = sub.add_parser('scan', help='prepare or run a local game report with three to five reviewed comps')
     s.add_argument('target')
     s.add_argument('--comps', nargs='+')
     s.add_argument('--title')
@@ -145,7 +145,7 @@ def build_parser():
     s.add_argument('--live', action='store_true')
     s.add_argument('--providers', nargs='+', choices=['youtube', 'twitch', 'igdb'])
 
-    s = sub.add_parser('dedupe', help='review current evidence and coverage status in a local dossier')
+    s = sub.add_parser('dedupe', help='review current evidence and coverage status in a local game report')
     s.add_argument('run')
 
     s = sub.add_parser('capture-dossier', help='record a source you inspected for local review')
@@ -171,23 +171,23 @@ def build_parser():
     s.add_argument('--visibility', choices=['visible', 'maturity_limited', 'region_limited', 'unknown'])
     s.add_argument('--accolades', action=argparse.BooleanOptionalAction, help='whether Steam Accolades was inspected')
 
-    s = sub.add_parser('review-dossier', help='confirm or reject an exact inspected dossier observation')
+    s = sub.add_parser('review-dossier', help='confirm or reject an exact inspected report observation')
     s.add_argument('run')
     s.add_argument('observation')
     s.add_argument('decision', choices=['confirmed', 'rejected'])
     s.add_argument('--app', help='exact covered AppID when approving a video or an article')
 
-    s = sub.add_parser('vet-community', help='vet a reviewed community, thread and rules for the exact local dossier')
+    s = sub.add_parser('vet-community', help='vet a reviewed community, thread and rules for the exact local report')
     s.add_argument('run')
     s.add_argument('identity')
     s.add_argument('thread')
     s.add_argument('rules')
 
-    sub.add_parser('purge-expired', help='clear a bounded batch of expired dossier payloads without provider calls')
+    sub.add_parser('purge-expired', help='clear a bounded batch of expired report payloads without provider calls')
 
-    s = sub.add_parser('suppress-dossier', help='withhold a local dossier subject or proof from future reads and exports')
+    s = sub.add_parser('suppress-dossier', help='withhold a local report creator, channel, game or proof from future reads and exports')
     s.add_argument('source', choices=['owner', 'steam', 'youtube', 'twitch', 'igdb'])
-    s.add_argument('identity', help='exact subject or proof identity from the dossier review output')
+    s.add_argument('identity', help='exact subject or proof identity from the report review output')
 
     s = sub.add_parser('reviews', help='Steam player reviews of a comp, for your own AI to turn into pitch angles')
     s.add_argument('app')
@@ -309,7 +309,7 @@ def main(argv=None):
             or args.cmd == 'export' and args.kind == 'dossier'):
         return _dossier_command(args)
     if args.cmd == 'export' and (args.format or args.as_of):
-        print('gamecrowds: --format and --as-of apply only to dossier exports.', file=sys.stderr)
+        print('gamecrowds: --format and --as-of apply only to local report exports.', file=sys.stderr)
         return 1
     if args.cmd == 'mcp':
         from . import mcp_server

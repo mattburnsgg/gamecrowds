@@ -1,10 +1,10 @@
 # GameCrowds plugin for Claude Code
 
-This plugin adds the GameCrowds stdio MCP server and a `find-indie-creators` skill to Claude Code. The skill walks Claude through setup checks, comparable games, creator leads, dossier dedupe and export. You keep every decision on the command line.
+This plugin adds the GameCrowds stdio MCP server and a `find-indie-creators` skill to Claude Code. The skill walks Claude through setup checks, comparable games, creator leads, report dedupe and export. You keep every decision on the command line.
 
 ## Before you install
 
-The plugin starts the `gamecrowds` command, so install GameCrowds first with the steps in the [main README](../../README.md#quickstart-in-60-seconds). Check that `gamecrowds status` runs in a new terminal.
+The plugin starts the `gamecrowds` command, so install GameCrowds first with the steps in the [main README](../../README.md#quickstart). Check that `gamecrowds status` runs in a new terminal.
 
 ## Install
 
@@ -26,22 +26,22 @@ Set the key in your shell before you start Claude Code. The plugin's `.mcp.json`
 - Windows: `setx GAMECROWDS_YOUTUBE_API_KEY "your-key"`, then open a new terminal
 - macOS or Linux: add `export GAMECROWDS_YOUTUBE_API_KEY=your-key` to `~/.zshrc` or `~/.bashrc`
 
-Live Twitch and IGDB dossier scans also read `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` the same way.
+Live Twitch and IGDB report scans also read `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` the same way.
 
-## Turn on live dossier scans
+## Turn on live report scans
 
-Live dossier scans stay off until you set these in your shell before you start Claude Code. The plugin passes each one through when it is set.
+Live report scans stay off until you set these in your shell before you start Claude Code. The plugin passes each one through when it is set.
 
 - `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` lets the MCP `dossier_scan` tool make live calls. The command line does not need it.
-- `GAMECROWDS_DOSSIER_YOUTUBE=1` turns on YouTube dossier scans, which use your YouTube key.
-- `GAMECROWDS_DOSSIER_TWITCH=1` turns on Twitch dossier scans, which use your Twitch client ID and secret.
-- `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` turns on IGDB dossier scans, which use the same Twitch credentials.
+- `GAMECROWDS_DOSSIER_YOUTUBE=1` turns on YouTube report scans, which use your YouTube key.
+- `GAMECROWDS_DOSSIER_TWITCH=1` turns on Twitch report scans, which use your Twitch client ID and secret.
+- `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` turns on IGDB report scans, which use the same Twitch credentials.
 
 ## What data leaves your machine
 
 - Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
-- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live dossier scan, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
-- Twitch and IGDB are contacted only during a live Twitch or IGDB dossier scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live report scan, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
+- Twitch and IGDB are contacted only during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
 - Nothing is sent to any GameCrowds server.
 
 ## Check it

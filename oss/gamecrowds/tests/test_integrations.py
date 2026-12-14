@@ -204,7 +204,7 @@ class SetupDocs(unittest.TestCase):
                 self.assertIn(switch, text, name)
         skill = self.read('integrations/claude-code/skills/find-indie-creators/SKILL.md')
         self.assertIn('not `GAMECROWDS_ENABLE_DOSSIER_LIVE`', skill)
-        self.assertIn('Twitch and IGDB dossier scans', self.read('integrations/claude-code/README.md'))
+        self.assertIn('Twitch and IGDB report scans', self.read('integrations/claude-code/README.md'))
         self.assertIn('gamecrowds scan <app id> --run RUN --live --providers twitch igdb',
                       self.read('integrations/claude-desktop/README.md'))
 
@@ -324,7 +324,7 @@ class Bundle(unittest.TestCase):
                              tool='dossier_scan', arguments=arguments)
         text = json.dumps(result)
         self.assertTrue(result.get('isError'), text)
-        self.assertIn('Enable local dossier scans', text)
+        self.assertIn('Enable local report scans', text)
         shutil.rmtree(folder)
 
     def test_command_line_builds_and_checks(self):

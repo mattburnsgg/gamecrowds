@@ -11,7 +11,7 @@ python -m pip install --no-deps --no-build-isolation -e .
 python -I -B -m unittest discover -s tests -v
 ```
 
-The editable install needs `setuptools` 77 or later in the same environment. The suite runs offline against `tests/standin.py`, a local server that imitates Steam and YouTube with invented games, creators and videos. The dossier tests use their own invented YouTube, Twitch and IGDB records in `tests/fixtures/dossier_world.py`. Keep provider calls on the stand-ins while you work.
+The editable install needs `setuptools` 77 or later in the same environment. The suite runs offline against `tests/standin.py`, a local server that imitates Steam and YouTube with invented games, creators and videos. The local report tests use their own invented YouTube, Twitch and IGDB records in `tests/fixtures/dossier_world.py`. Keep provider calls on the stand-ins while you work.
 
 Before you hand off a change that touches what ships, run the full release check from `oss/gamecrowds`:
 
@@ -44,7 +44,7 @@ Several facts live in more than one file, and the tests check that they agree. U
 6. Update the count and the tool list in `README.md`, the count in `integrations/claude-code/README.md` and `integrations/claude-desktop/README.md`, and the workflow in `integrations/claude-code/skills/find-indie-creators/SKILL.md` if the tool belongs in it. The skill may name only real tools.
 7. Keep every user-facing string free of semicolons. `tests/test_round4.py` checks messages, help text and MCP text.
 
-### Add a dossier provider
+### Add a report provider
 
 1. Add its fixed routes to `ROUTES` in `src/gamecrowds/dossier_transport.py`.
 2. Add bounded collection to `src/gamecrowds/dossier_sources.py`, with a request cap.

@@ -4,7 +4,7 @@ The bundle carries the GameCrowds package in server/lib, so it needs only Python
 step. The optional YouTube key, when the user leaves it blank, can arrive empty or as an unexpanded
 ${user_config.*} placeholder. Either is removed before the server starts, so GameCrowds sees it as not set.
 
-Live dossier scans run from the command line, never from the extension. The live switch is removed before the
+Live report scans run from the command line, never from the extension. The live switch is removed before the
 server starts, so a user-level GAMECROWDS_ENABLE_DOSSIER_LIVE (for example one set with setx on Windows) cannot turn
 them on inside Claude Desktop.
 """

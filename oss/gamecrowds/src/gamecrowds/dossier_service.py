@@ -59,23 +59,23 @@ _CAPTURE_FIELDS = {
 
 
 class DossierError(ValueError):
-    """The requested local dossier operation could not be completed."""
+    """The requested local report operation could not be completed."""
 
 
 def _appid(value):
     if not isinstance(value, str):
-        raise DossierError("Enter a Steam store URL or AppID.")
+        raise DossierError("Enter a Steam store URL or app ID.")
     value = value.strip()
     if value.startswith(_STEAM_APP) and value.endswith("/"):
         value = value[len(_STEAM_APP):-1]
     if not _APP_ID.fullmatch(value) or int(value) >= 2**32:
-        raise DossierError("Enter a canonical Steam store URL or a positive 32-bit AppID.")
+        raise DossierError("Enter a canonical Steam store URL or a positive 32-bit app ID.")
     return value
 
 
 def _comps(target, values):
     if not isinstance(values, (list, tuple)) or not 3 <= len(values) <= 5:
-        raise DossierError("Enter three to five distinct comparable Steam AppIDs.")
+        raise DossierError("Enter three to five distinct comparable Steam app IDs.")
     normalized = [_appid(v) for v in values]
     if target in normalized or len(set(normalized)) != len(normalized):
         raise DossierError("Comparables must be distinct and exclude the target.")
@@ -88,12 +88,12 @@ def _home(home):
 
 def _require_run(run):
     if not isinstance(run, str) or not _RUN_ID.fullmatch(run):
-        raise DossierError("Choose an existing local dossier run.")
+        raise DossierError("Choose an existing local report run.")
 
 
 def _require_observation(key):
     if not isinstance(key, str) or not _OBSERVATION_ID.fullmatch(key):
-        raise DossierError("Choose an observed record from this dossier run.")
+        raise DossierError("Choose an observed record from this report run.")
 
 
 def _clock(now):
@@ -117,7 +117,7 @@ def _cap(name, default):
     if not value:
         return default
     if not re.fullmatch(r"[0-9]{1,6}", value):
-        raise DossierError("Use a whole number for each local dossier cap.")
+        raise DossierError("Use a whole number for each local report cap.")
     return min(default, int(value))
 
 
@@ -336,11 +336,11 @@ def scan(run, selected, *, home=None, now=None, send=None):
         raise DossierError("Choose YouTube, Twitch or IGDB for this local scan.")
     at = _clock(now)
     if not at:
-        raise DossierError("The local dossier clock is invalid.")
+        raise DossierError("The local report clock is invalid.")
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None:
-            raise DossierError("Prepare the local dossier first.")
+            raise DossierError("Prepare the local report first.")
         apps, categories = _run_sources(db, run, at)
     profile = _profile(len(apps), len(categories), selected)
     if not any(record["state"] == "configured_not_validated" for record in profile.values()):
@@ -357,7 +357,7 @@ def scan(run, selected, *, home=None, now=None, send=None):
         generation = store.claim_scan(db, run, claim_clock)
         if generation is None:
             return {"providers": profile, "discovery_ran": False, "state": "scan_in_progress",
-                    "note": "Another process owns this dossier scan."}
+                    "note": "Another process owns this report scan."}
         try:
             call = _reserved_request(db, run, send, generation, clock, profile, missing)
             settled = _twitch_settled(db, run, categories, profile["twitch"]["calls_at_most"])
@@ -430,7 +430,7 @@ def dedupe(run, *, home=None, now=None):
         "providers_attempted": sorted({row["bucket"].split(".")[0] for row in attempts}),
         "comp_demos": [{"app_id": identity, "status": "unknown"} for identity in saved["comps"]],
         "attribution": ["IGDB.com"] if any(row["source"] == "igdb" for row in choices) else [],
-        "note": "Dossier status describes approved evidence. A provider attempt is not evidence of complete discovery.",
+        "note": "Report status describes approved evidence in this local database only, not uncollected channels or creators.",
     }
 
 
@@ -452,7 +452,7 @@ def export(run, format_name, path=None, *, as_of=None):
         raise DossierError("Choose json, csv or markdown.")
     result = project(run, audience="export", as_of=as_of)[format_name]
     if result is None:
-        raise DossierError("This dossier cannot be exported in the selected format.")
+        raise DossierError("This report cannot be exported in the selected format.")
     if path is None:
         return result
     try:
@@ -501,7 +501,7 @@ def prepare(target, comps, *, title=None, home=None, now=None):
     comparisons = _comps(app, comps)
     at = _clock(now)
     if not at:
-        raise DossierError("The local dossier clock is invalid.")
+        raise DossierError("The local report clock is invalid.")
     if title is not None:
         title = sources.safe_text(title)
         if not title:
@@ -514,7 +514,7 @@ def prepare(target, comps, *, title=None, home=None, now=None):
 def purge_expired(*, home=None, now=None):
     at = _clock(now)
     if not at:
-        raise DossierError("The local dossier clock is invalid.")
+        raise DossierError("The local report clock is invalid.")
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None:
@@ -605,7 +605,7 @@ def capture_manual(run, kind, url, *, app_id, title=None, locale=None, source=No
     if kind not in _CAPTURE_FIELDS or not supplied <= _CAPTURE_FIELDS[kind]:
         raise DossierError("Supply only the fields for this evidence kind.")
     if kind in ("steam_app", "twitch_category") and subject is not None:
-        raise DossierError("This evidence kind takes an AppID without a subject.")
+        raise DossierError("This evidence kind takes an app ID without a subject.")
     app = _appid(app_id)
     at = _clock(now)
     if not at or (kind not in ("steam_app", "twitch_category")
@@ -673,13 +673,13 @@ def capture_manual(run, kind, url, *, app_id, title=None, locale=None, source=No
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None:
-            raise DossierError("Prepare the local dossier first.")
+            raise DossierError("Prepare the local report first.")
         saved = store.run_record(db, run)
         if app not in [saved["target"], *saved["comps"]]:
-            raise DossierError("The captured AppID is outside this dossier run.")
+            raise DossierError("The captured app ID is outside this report run.")
         if kind in ("title_check", "official_quote_check", "steam_quote", "community_thread", "community_rules",
                     "identity", "creator_about", "submissions") and app != saved["target"]:
-            raise DossierError("This evidence must be associated with the exact dossier target.")
+            raise DossierError("This evidence must be associated with the exact report target.")
     with store.connect(location, write=True) as db:
         store.expire_payloads(db, at)
         return store.record_capture(db, run, observation)
@@ -695,17 +695,17 @@ def review(run, key, *, decision="confirmed", app_id=None, home=None, now=None):
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None:
-            raise DossierError("Prepare the local dossier first.")
+            raise DossierError("Prepare the local report first.")
         records = store.captures(db, run, at)
         row = next((r for r in records if r["id"] == key), None)
         if row is None or row["payload"] is None or row["expires"] <= at or not _scope(row["source"]):
-            raise DossierError("Choose a current, permitted observation from this dossier run.")
+            raise DossierError("Choose a current, permitted observation from this report run.")
         if row["kind"] in _COVERAGE_KINDS and (decision == "confirmed" or app_id is not None):
             if app_id is None or _appid(app_id) not in row["payload"]["app_ids"]:
-                raise DossierError("Confirm the exact covered Steam AppID from this observation.")
+                raise DossierError("Confirm the exact covered Steam app ID from this observation.")
             app_id = _appid(app_id)
         elif app_id is not None:
-            raise DossierError("Supply a covered AppID only when confirming dated coverage.")
+            raise DossierError("Supply a covered app ID only when confirming dated coverage.")
         subject = _subject(row)
         provenance = None
         if decision == "confirmed" and row["kind"] == "identity" and subject.startswith("twitch:"):
@@ -745,11 +745,11 @@ def vet_community(run, identity, thread, rules, *, home=None, now=None):
         _require_observation(key)
     at = _clock(now)
     if not at:
-        raise DossierError("The local dossier clock is invalid.")
+        raise DossierError("The local report clock is invalid.")
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None:
-            raise DossierError("Prepare the local dossier first.")
+            raise DossierError("Prepare the local report first.")
         records = {row["id"]: row for _, row in _versions(store.captures(db, run, at))
                    if row["decision"] == "confirmed" and _eligible(row, "private", at)}
         rows = [records.get(key) for key in keys]
@@ -1064,13 +1064,13 @@ def project(run_id, *, home=None, now=None, as_of=None, audience="private"):
     at = _clock(now)
     as_of = at if as_of is None else sources.valid_date(as_of)
     if not at or not as_of or as_of > at or audience not in ("private", "export"):
-        raise DossierError("Choose a current or past dossier view.")
+        raise DossierError("Choose a current or past report view.")
     with store.connect(_home(home), write=False) as db:
         if db is None:
-            raise DossierError("Prepare the local dossier first.")
+            raise DossierError("Prepare the local report first.")
         saved = store.run_record(db, run_id)
         if saved["created"] and saved["created"] > as_of:
-            raise DossierError("This dossier did not exist at the selected time.")
+            raise DossierError("This report did not exist at the selected time.")
         scope = store.owner(db)
         records = store.captures(db, run_id, as_of)
         current_records = store.captures(db, run_id, at) if as_of != at else records
@@ -1118,5 +1118,5 @@ def project(run_id, *, home=None, now=None, as_of=None, audience="private"):
     context["policies"] = list(policies.values())
     output = dossier.project_dossier(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode(), context)
     if "error" in output:
-        raise DossierError("The available records do not fit the dossier evidence contract.")
+        raise DossierError("The available records do not fit the report evidence contract.")
     return output

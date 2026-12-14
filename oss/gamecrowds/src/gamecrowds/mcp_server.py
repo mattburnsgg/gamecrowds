@@ -100,23 +100,23 @@ TOOLS = [
 ]
 
 _DOSSIER_TOOLS = [
-    {'name': 'dossier_doctor', 'description': 'Check local dossier setup and request limits without provider calls.',
+    {'name': 'dossier_doctor', 'description': 'Check local report setup and request limits with no provider calls.',
      'inputSchema': {'type': 'object', 'properties': {'target': CANONICAL_URL}, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
-    {'name': 'dossier_scan', 'description': 'Prepare a private dossier or scan its reviewed comps with approved free providers.',
+    {'name': 'dossier_scan', 'description': 'Prepare a local game report from three to five reviewed comps, or run a live provider scan on an existing report.',
      'inputSchema': {'type': 'object', 'required': ['target'], 'properties': {
          'target': CANONICAL_URL,
          'run': {'type': 'string', 'description': 'Existing local run ID (run:...) when running live: true'},
-         'title': {'type': 'string', 'maxLength': 200, 'description': 'Optional game title when preparing a new local dossier run'},
+         'title': {'type': 'string', 'maxLength': 200, 'description': 'Optional game title when preparing a new local report run'},
          'comps': {**IDS, 'maxItems': 5, 'description': 'Three to five comparable Steam AppIDs or canonical store URLs when preparing a new run'},
          'providers': {'type': 'array', 'items': {'type': 'string', 'maxLength': 30, 'enum': ['youtube', 'twitch', 'igdb']}, 'maxItems': 3,
                        'description': 'Providers to query when live: true (youtube, twitch, igdb)'},
          'live': {'type': 'boolean', 'description': 'Set true to query providers on an existing run (requires GAMECROWDS_ENABLE_DOSSIER_LIVE=1)'},
      }, 'additionalProperties': False}, 'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
-    {'name': 'dossier_dedupe', 'description': 'List current approved dossier evidence and candidates needing local review.',
+    {'name': 'dossier_dedupe', 'description': 'List approved report evidence and creators who need local review, separating new creators to pitch from those who already covered your game.',
      'inputSchema': {'type': 'object', 'required': ['run'], 'properties': {'run': {'type': 'string', 'description': 'Existing local run ID (run:...)'}},
                      'additionalProperties': False}, 'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
-    {'name': 'dossier_export', 'description': 'Return the dossier as JSON, CSV or Markdown text without touching any file on disk.',
+    {'name': 'dossier_export', 'description': 'Return a local game report as JSON, CSV or Markdown text without touching any file on disk.',
      'inputSchema': {'type': 'object', 'required': ['run', 'format'], 'properties': {
          'run': {'type': 'string', 'description': 'Existing local run ID (run:...)'},
          'format': {'type': 'string', 'enum': ['json', 'csv', 'markdown'], 'description': 'Output format: json, csv or markdown'},
@@ -210,13 +210,13 @@ def _run_dossier(name, args, enabled, paid_dataforseo=False):
         raise ValueError('unknown dataforseo_signals kind: %s' % kind)
     if args.get('live') is True:
         if enabled is not True:
-            raise dossier_service.DossierError('Enable local dossier scans by setting GAMECROWDS_ENABLE_DOSSIER_LIVE=1 before starting the MCP server.')
+            raise dossier_service.DossierError('Enable local report scans by setting GAMECROWDS_ENABLE_DOSSIER_LIVE=1 before starting the MCP server.')
         if not args.get('run') or not args.get('providers') or args.keys() & {'title', 'comps'}:
-            raise dossier_service.DossierError('Select an existing run and providers for a live dossier scan.')
+            raise dossier_service.DossierError('Select an existing run and providers for a live report scan.')
         dossier_service.check_target(args['run'], args['target'])
         return dossier_service.scan(args['run'], args['providers'])
     if args.keys() & {'run', 'providers'}:
-        raise dossier_service.DossierError('Prepare a new local dossier with reviewed comps first.')
+        raise dossier_service.DossierError('Prepare a new local report with reviewed comps first.')
     run = dossier_service.prepare(args['target'], args.get('comps'), title=args.get('title'))
     return {'run': run, 'discovery_ran': False, 'note': 'Local run prepared for evidence review.'}
 
@@ -311,7 +311,7 @@ def handle(msg, *, paid_dataforseo=False, dossier_live=False):
             'serverInfo': {'name': 'gamecrowds', 'version': __version__},
             'instructions': (
                 'GameCrowds provides comp, coverage and lead tools alongside nine additional tools: '
-                'four local dossier tools (dossier_doctor, dossier_scan, dossier_dedupe and dossier_export) '
+                'four local report tools (dossier_doctor, dossier_scan, dossier_dedupe and dossier_export) '
                 'and five data tools (steam_news, steam_top_played, bluesky_posts, youtube_channel_feed '
                 'and dataforseo_signals). '
                 'Start with zero-quota checks via quota_status or dossier_doctor. '

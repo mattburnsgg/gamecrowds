@@ -26,13 +26,13 @@ GameCrowds is an open-source local Python CLI and stdio MCP server with 17 tools
 
 ## See a real result first
 
-Before installing anything, check a live dossier: [Hozy on gamecrowds.com](https://gamecrowds.com/game/hozy/) (every creator card links straight to the real YouTube or Twitch coverage behind the match).
+Before installing anything, check a live game report: [Hozy on gamecrowds.com](https://gamecrowds.com/game/hozy/) (every creator card links straight to the real YouTube or Twitch coverage behind the match).
 
 <p align="center">
-  <img src="docs/assets/web-game-dossier.png" alt="gamecrowds.com game dossier page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
+  <img src="docs/assets/web-game-dossier.png" alt="gamecrowds.com game report page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
 </p>
 
-At [gamecrowds.com](https://gamecrowds.com), you can browse featured game dossiers and free browser tools with no install, with a waitlist for hosted live lookups. The open-source CLI and MCP server below run locally on your own keys:
+At [gamecrowds.com](https://gamecrowds.com), you can browse example game reports and free browser tools with no install, with a waitlist for hosted live lookups. The open-source CLI and MCP server below run locally on your own keys:
 
 <p align="center">
   <img src="docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
@@ -90,7 +90,7 @@ Add a YouTube key and run `gamecrowds leads 1145350` for the creators who covere
 <details>
 <summary>Verified staged source install</summary>
 
-The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](tools/release.py), including the dossier contract files kept outside this folder, so run it from the repository root.
+The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](tools/release.py), including the report contract files kept outside this folder, so run it from the repository root.
 
 1. Install `pipx` and restart your terminal:
 
@@ -151,7 +151,7 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag weight table to weight rare tags more heavily. Add or remove comps before searching creators.
 - **Coverage tracker.** Searches YouTube for videos of your own game. A video matches when its description links your Steam page or when its title passes an identity check that discards sequels, look-alikes and listicles. You confirm each video on the command line, and new searches never overwrite your decisions.
 - **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each one on the list. Open each video before pitching, and export the list to CSV. GameCrowds stores no personal contact details.
-- **Creator dossiers and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local dossier. `dedupe` sorts creators into new creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
+- **Creator reports and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local game report. `dedupe` sorts creators into new creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
 - **Pitch angles from Steam reviews.** Fetch recent player reviews of a comp into your AI tool to summarize what players praise and dislike. GameCrowds makes no LLM API call of its own.
 
 Benchmark behavior and misses are documented in [benchmark results](BENCHMARK.md).
@@ -161,7 +161,7 @@ Benchmark behavior and misses are documented in [benchmark results](BENCHMARK.md
 GameCrowds runs as a local stdio MCP server with 17 tools (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
-  <img src="docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local dossier, and optional paid DataForSEO" width="820">
+  <img src="docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local report workflow, and optional paid DataForSEO" width="820">
 </p>
 
 The 17 tools:
@@ -169,7 +169,7 @@ The 17 tools:
 - **Zero-quota setup checks:** `quota_status`, `dossier_doctor`
 - **Comps, coverage, leads and reviews:** `find_comps`, `track_coverage`, `list_coverage`, `find_leads`, `export_csv`, `comp_reviews`, `refresh_data`
 - **Free keyless feeds:** `steam_news`, `steam_top_played`, `bluesky_posts`, `youtube_channel_feed`
-- **Local dossier workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export`
+- **Local report workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export`
 - **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`, `DATAFORSEO_API_KEY` or `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD`, and `allow_paid: true` per call)
 
 ### Claude Code plugin
@@ -195,7 +195,7 @@ claude mcp add gamecrowds --scope user -e GAMECROWDS_YOUTUBE_API_KEY=your-key --
 
 ### Claude Desktop extension
 
-The extension in [`integrations/claude-desktop`](integrations/claude-desktop/README.md) is a `.mcpb` file you build once. From `oss/gamecrowds`, run `python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb` with an `--out` path that does not exist yet, then open the file in Claude Desktop. It carries GameCrowds itself, needs only Python 3.10 or later, and asks for your optional YouTube key in a masked field. Live dossier scans run from the command line, not from the extension.
+The extension in [`integrations/claude-desktop`](integrations/claude-desktop/README.md) is a `.mcpb` file you build once. From `oss/gamecrowds`, run `python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb` with an `--out` path that does not exist yet, then open the file in Claude Desktop. It carries GameCrowds itself, needs only Python 3.10 or later, and asks for your optional YouTube key in a masked field. Live report scans run from the command line, not from the extension.
 
 If a desktop client does not inherit your shell `PATH`, replace `"gamecrowds"` in the snippets below with the full path from `where.exe gamecrowds` (Windows) or `which gamecrowds` (macOS and Linux).
 
@@ -317,7 +317,7 @@ gamecrowds reviews 1145360
 
 Pass `--candidates APP_ID ...` with titles from your game's Steam "More Like This" row and `--named APP_ID ...` for titles you directly compare yours against. Prefix any command with `--json` for machine-readable output, or run `gamecrowds --help` for the full list.
 
-### Prepare and export a local dossier
+### Prepare and export a local game report
 
 Start with your Steam app ID and three to five reviewed comparable game IDs:
 
@@ -345,15 +345,15 @@ Point `GAMECROWDS_IDF_PATH` to the generated TSV file (`$env:GAMECROWDS_IDF_PATH
 What leaves your machine:
 
 - Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
-- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live dossier scan, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
-- Twitch and IGDB are contacted only during a live Twitch or IGDB dossier scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live report scan, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
+- Twitch and IGDB are contacted only during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
 - Nothing is sent to any GameCrowds server.
 
-GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local dossiers in `dossiers-v1.sqlite3` inside `GAMECROWDS_HOME` (or your default local data folder). Video descriptions are dropped before storage, email-shaped strings are masked, and every YouTube video carries its fetch timestamp. Schedule `gamecrowds purge-expired` before continuous dossier collection to prune expired payloads without network requests.
+GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local game reports in `dossiers-v1.sqlite3` inside `GAMECROWDS_HOME` (or your default local data folder). Video descriptions are dropped before storage, email-shaped strings are masked, and every YouTube video carries its fetch timestamp. Schedule `gamecrowds purge-expired` before continuous report collection to prune expired payloads without network requests.
 
-Live dossier providers are off by default. Each one needs its own switch and credentials, on the command line and through MCP alike:
+Live report providers are off by default. Each one needs its own switch and credentials, on the command line and through MCP alike:
 
-- `GAMECROWDS_DOSSIER_YOUTUBE=1` with `GAMECROWDS_YOUTUBE_API_KEY` turns on YouTube checks in dossier scans.
+- `GAMECROWDS_DOSSIER_YOUTUBE=1` with `GAMECROWDS_YOUTUBE_API_KEY` turns on YouTube checks in report scans.
 - `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` turns on single page Twitch VOD scans for reviewed category mappings.
 - `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` turns on IGDB checks, using the same Twitch client ID and secret.
 - `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` gates only the MCP server. There, `dossier_scan` makes live calls only when the server started with this switch and the call passes `live: true`. The CLI does not read it.
@@ -409,7 +409,7 @@ flowchart LR
 ```
 
 1. Steam's keyless Web API returns your game's tags. GameCrowds runs tag searches and scores the results by shared tags.
-2. With your YouTube key set, it searches for videos of your comps and of your own game. Dossier scans can add Twitch VODs and IGDB game records when you turn those providers on.
+2. With your YouTube key set, it searches for videos of your comps and of your own game. Report scans can add Twitch VODs and IGDB game records when you turn those providers on.
 3. Each video passes an identity check before it counts: a link to the game's Steam page in the description, or a title that names the right game and not a sequel, look-alike or listicle.
 4. Everything lands in local SQLite. The CLI, the exports and the MCP tools all read the same store.
 
@@ -425,8 +425,8 @@ GameCrowds is one Python package with a CLI and an MCP server on top of the same
 | `comps.py`, `names.py`, `idf.py` | The comp finder, shared name rules and optional tag weights |
 | `steam.py`, `youtube.py`, `games.py` | Steam's keyless Web API, YouTube calls on your key and cached game facts |
 | `matching.py`, `c1.py`, `genre.py`, `devchan.py` | Video identity checks, ported from the frozen benchmark |
-| `dossier_service.py`, `dossier_sources.py`, `dossier_transport.py` | Dossier capture, bounded candidate collection and fixed-route provider HTTP |
-| `dossier.py`, `dossier_store.py` | Dossier projection and its local store |
+| `dossier_service.py`, `dossier_sources.py`, `dossier_transport.py` | Local report capture, bounded candidate collection and fixed-route provider HTTP |
+| `dossier.py`, `dossier_store.py` | Local report projection and its SQLite store |
 | `store.py`, `config.py` | The local SQLite store, data folder and provider hosts |
 
 Run the offline suite from `oss/gamecrowds`:

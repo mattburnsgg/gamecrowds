@@ -4,7 +4,7 @@
   "display_name": "GameCrowds",
   "version": "0.1.0",
   "description": "Find YouTube creators who covered games like yours, on your own free YouTube key.",
-  "long_description": "GameCrowds suggests comparable Steam games, tracks YouTube videos of your own game and lists creators who covered your comps. Local dossiers separate creators who are new to your game from those who already covered it. Everything runs on your machine with your own keys and exports to JSON, CSV or Markdown.\n\nComps, Steam review summaries and the setup checks work without a key. Add a free YouTube Data API v3 key for creator leads and coverage tracking. You confirm coverage, edit comps and review dossier observations with the `gamecrowds` command line, so Claude can suggest but not decide.",
+  "long_description": "GameCrowds suggests comparable Steam games, tracks YouTube videos of your own game and lists creators who covered your comps. Local game reports separate creators who are new to your game from those who already covered it. Everything runs on your machine with your own keys and exports to JSON, CSV or Markdown.\n\nComps, Steam review summaries and the setup checks work without a key. Add a free YouTube Data API v3 key for creator leads and coverage tracking. You confirm coverage, edit comps and review report observations with the `gamecrowds` command line, so Claude can suggest but not decide.",
   "author": {
     "name": "Matt Burns",
     "url": "https://github.com/mattburnsgg"
@@ -53,10 +53,10 @@
     {"name": "comp_reviews", "description": "Fetch recent Steam player reviews of a comp for pitch angles. Needs no key."},
     {"name": "quota_status", "description": "Show today's YouTube quota use and whether a key is set. No API call."},
     {"name": "refresh_data", "description": "Re-read stored YouTube videos so saved data stays current."},
-    {"name": "dossier_doctor", "description": "Check local dossier setup and request limits with no provider calls."},
-    {"name": "dossier_scan", "description": "Prepare a local creator dossier from three to five reviewed comps, or scan an existing one."},
-    {"name": "dossier_dedupe", "description": "Separate dossier creators who are new to your game from those who already covered it."},
-    {"name": "dossier_export", "description": "Return a local dossier as JSON, CSV or Markdown text."},
+    {"name": "dossier_doctor", "description": "Check local report setup and request limits with no provider calls."},
+    {"name": "dossier_scan", "description": "Prepare a local game report from three to five reviewed comps, or run a live provider scan on an existing report."},
+    {"name": "dossier_dedupe", "description": "List approved report evidence and creators who need local review, separating new creators to pitch from those who already covered your game."},
+    {"name": "dossier_export", "description": "Return a local game report as JSON, CSV or Markdown text without touching any file on disk."},
     {"name": "steam_news", "description": "Fetch recent official Steam news posts for a game by Steam URL or app ID with no API key."},
     {"name": "steam_top_played", "description": "Fetch Steam's current most played games with no API key."},
     {"name": "bluesky_posts", "description": "Search public Bluesky posts mentioning a game, genre or Steam link with no API key."},

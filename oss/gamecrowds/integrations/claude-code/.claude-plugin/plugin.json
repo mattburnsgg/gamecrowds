@@ -1,7 +1,7 @@
 {
   "name": "gamecrowds",
   "version": "0.1.0",
-  "description": "Find YouTube creators who covered games like yours. Comparable Steam games, a coverage tracker for your own game, creator leads and local dossiers, on your own free YouTube key.",
+  "description": "Find YouTube creators who covered games like yours. Comparable Steam games, a coverage tracker for your own game, creator leads and local game reports, on your own free YouTube key.",
   "author": {
     "name": "Matt Burns",
     "url": "https://github.com/mattburnsgg"
