@@ -2,7 +2,7 @@
 
 The terminal screenshot `docs/assets/cli-version-status.png` shows Microsoft Windows Terminal. The package does not bundle Windows Terminal or a font file.
 
-`docs/assets/cli-comps.png` is rendered from first-party HTML that shows the real output of `gamecrowds comps` against the offline test stand-in. It shows no Windows Terminal interface, so the notice below does not apply to it.
+`docs/assets/cli-comps.png` is rendered from an HTML page we made ourselves that shows the real output of `gamecrowds comps` against the offline test stand-in. It shows no Windows Terminal interface, so the notice below does not apply to it.
 
 Windows Terminal is distributed under the MIT License. [Upstream license](https://github.com/microsoft/terminal/blob/main/LICENSE)
 

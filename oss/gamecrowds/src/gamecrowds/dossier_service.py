@@ -69,7 +69,7 @@ def _appid(value):
     if value.startswith(_STEAM_APP) and value.endswith("/"):
         value = value[len(_STEAM_APP):-1]
     if not _APP_ID.fullmatch(value) or int(value) >= 2**32:
-        raise DossierError("Enter a canonical Steam store URL or a positive 32-bit app ID.")
+        raise DossierError("Enter a Steam store link such as https://store.steampowered.com/app/620/, or just the app ID, such as 620.")
     return value
 
 
@@ -78,7 +78,7 @@ def _comps(target, values):
         raise DossierError("Enter three to five distinct comparable Steam app IDs.")
     normalized = [_appid(v) for v in values]
     if target in normalized or len(set(normalized)) != len(normalized):
-        raise DossierError("Comparables must be distinct and exclude the target.")
+        raise DossierError("List each comp once, and leave your own game out of the comps.")
     return normalized
 
 
@@ -93,7 +93,7 @@ def _require_run(run):
 
 def _require_observation(key):
     if not isinstance(key, str) or not _OBSERVATION_ID.fullmatch(key):
-        raise DossierError("Choose an observed record from this report run.")
+        raise DossierError("Choose a record from this report's review list.")
 
 
 def _clock(now):
@@ -198,7 +198,7 @@ def doctor(target=None, *, home=None, now=None):
             "youtube_channel_rss": {"state": "ready"},
         },
         "dataforseo_tier1": dataforseo_tier1,
-        "note": "No key was validated. Local attempt counts do not include other key users.",
+        "note": "This check doesn't test your keys. Request counts only include calls made from this computer.",
     }
 
 
@@ -344,7 +344,7 @@ def scan(run, selected, *, home=None, now=None, send=None):
         apps, categories = _run_sources(db, run, at)
     profile = _profile(len(apps), len(categories), selected)
     if not any(record["state"] == "configured_not_validated" for record in profile.values()):
-        return {"providers": profile, "discovery_ran": False, "note": "No eligible provider request was made."}
+        return {"providers": profile, "discovery_ran": False, "note": "No API calls were made, because none of the chosen providers is ready."}
     with store.connect(location, write=True) as db:
         store.expire_payloads(db, at)
         before = {row["operation"] for row in store.attempts(db, run)}
@@ -357,7 +357,7 @@ def scan(run, selected, *, home=None, now=None, send=None):
         generation = store.claim_scan(db, run, claim_clock)
         if generation is None:
             return {"providers": profile, "discovery_ran": False, "state": "scan_in_progress",
-                    "note": "Another process owns this report scan."}
+                    "note": "Another scan of this report is already running."}
         try:
             call = _reserved_request(db, run, send, generation, clock, profile, missing)
             settled = _twitch_settled(db, run, categories, profile["twitch"]["calls_at_most"])
@@ -384,7 +384,7 @@ def scan(run, selected, *, home=None, now=None, send=None):
         "providers": profile,
         "discovery_ran": any(row["operation"] not in before and row["bucket"] != "twitch.token"
                              and row["status"] == "complete" for row in attempts),
-        "note": "Bounded reads create candidates for review. They do not clear target coverage.",
+        "note": "This scan found candidates for you to review. They don't count toward your report until you confirm them.",
     }
 
 
@@ -393,7 +393,7 @@ def check_target(run, target, *, home=None):
     app = _appid(target)
     with store.connect(_home(home), write=False) as db:
         if db is None or store.run_record(db, run)["target"] != app:
-            raise DossierError("The supplied target does not match this local run.")
+            raise DossierError("That game doesn't match this report.")
 
 
 def dedupe(run, *, home=None, now=None):
@@ -430,18 +430,18 @@ def dedupe(run, *, home=None, now=None):
         "providers_attempted": sorted({row["bucket"].split(".")[0] for row in attempts}),
         "comp_demos": [{"app_id": identity, "status": "unknown"} for identity in saved["comps"]],
         "attribution": ["IGDB.com"] if any(row["source"] == "igdb" for row in choices) else [],
-        "note": "Report status describes approved evidence in this local database only, not uncollected channels or creators.",
+        "note": "This report only covers evidence you've approved on this computer. Channels and creators that haven't been scanned aren't included.",
     }
 
 
 def suppress(source, identity, *, home=None):
     if source not in _ENV or not isinstance(identity, str) or not 1 <= len(identity) <= 2048:
-        raise DossierError("Choose a known source and exact observed identity.")
+        raise DossierError("Choose a known source and the exact ID shown in your report review.")
     location = _home(home)
     with store.connect(location, write=False) as db:
         if db is None or db.execute("SELECT 1 FROM capture WHERE source=? AND identity IN (?,?) LIMIT 1",
                                     (source, identity, store.capture_identity_key(identity))).fetchone() is None:
-            raise DossierError("Choose a known source and exact observed identity.")
+            raise DossierError("Choose a known source and the exact ID shown in your report review.")
     with store.connect(location, write=True) as db:
         store.expire_payloads(db, _clock(None))
         store.suppress(db, source, identity)
@@ -523,7 +523,7 @@ def purge_expired(*, home=None, now=None):
         with store.connect(location, write=True) as db:
             return {"expired_payloads": store.expire_payloads(db, at), "batch_limit": 500}
     except sqlite3.Error:
-        raise DossierError("Expiry maintenance was interrupted. Retry the local purge.") from None
+        raise DossierError("Clearing old cached results was interrupted. Run gamecrowds purge-expired again.") from None
 
 
 def _owner_hosts():
@@ -539,7 +539,7 @@ def _owner_hosts():
 
 def _manual_location(kind, url, app, subject, locale):
     if not isinstance(url, str) or len(url) > 2048 or not re.fullmatch(r"https://[!-~]+", url):
-        raise DossierError("Enter the canonical HTTPS source URL you inspected.")
+        raise DossierError("Enter the full HTTPS link of the page you checked.")
     if kind in _STEAM_KINDS:
         if url != _STEAM_APP + app + "/" or not isinstance(locale, str) or not re.fullmatch(
                 r"[a-z]{2}(?:-[A-Z]{2})?", locale
@@ -550,11 +550,11 @@ def _manual_location(kind, url, app, subject, locale):
     try:
         parsed = urlsplit(url)
     except ValueError:
-        raise DossierError("Enter the canonical HTTPS source URL you inspected.") from None
+        raise DossierError("Enter the full HTTPS link of the page you checked.") from None
     if (not parsed.hostname or parsed.netloc != parsed.hostname or parsed.fragment
             or "%" in url or "\\" in url or "//" in parsed.path
             or {".", ".."}.intersection(parsed.path.split("/"))):
-        raise DossierError("Enter the canonical HTTPS source URL without tracking or intervening redirects.")
+        raise DossierError("Enter the page's direct HTTPS link, without tracking parameters or redirects.")
     if kind in _MANUAL_PATHS:
         source, host, pattern = _MANUAL_PATHS[kind]
         path = parsed.path + ("?" + parsed.query if parsed.query else "")
@@ -570,7 +570,7 @@ def _manual_location(kind, url, app, subject, locale):
     if (kind not in ("identity", "outlet_article", "submissions", "title_check") or parsed.query
             or parsed.hostname not in _owner_hosts()
             or not re.fullmatch(r"/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*/?", parsed.path)):
-        raise DossierError("Use an exact non-root URL on an approved source host.")
+        raise DossierError("Use a link to a specific page, not a home page, on an approved site.")
     platform, native = subject.split(":", 1)
     if platform == "youtube" and (parsed.hostname != "www.youtube.com"
                                   or not parsed.path.startswith("/channel/" + native)
@@ -610,10 +610,10 @@ def capture_manual(run, kind, url, *, app_id, title=None, locale=None, source=No
     at = _clock(now)
     if not at or (kind not in ("steam_app", "twitch_category")
                   and (not isinstance(subject, str) or not _SUBJECT.fullmatch(subject))):
-        raise DossierError("Use the exact reviewed native subject ID for this evidence.")
+        raise DossierError("Use the exact creator or channel ID from your review, such as youtube:CHANNEL_ID.")
     authoritative_source, key = _manual_location(kind, url, app, subject, locale)
     if (source is not None and source != authoritative_source) or not _scope(authoritative_source):
-        raise DossierError("The matching source policy must permit this capture.")
+        raise DossierError("This source isn't allowed for this kind of record.")
     source = authoritative_source
     if ((kind in ("youtube_video", "twitch_video", "twitch_clip") and not subject.startswith(source + ":"))
             or (kind in ("outlet_article", "steam_quote") and not subject.startswith("outlet:"))
@@ -630,7 +630,7 @@ def capture_manual(run, kind, url, *, app_id, title=None, locale=None, source=No
         except ValueError:
             valid_day = False
         if not valid_day:
-            raise DossierError("Record the observed date for this dated coverage.")
+            raise DossierError("Add the date this video or article was published.")
     if kind == "twitch_category" and (not isinstance(category, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", category)):
         raise DossierError("Record the verified numeric Twitch category ID.")
     if kind == "title_check":
@@ -705,7 +705,7 @@ def review(run, key, *, decision="confirmed", app_id=None, home=None, now=None):
                 raise DossierError("Confirm the exact covered Steam app ID from this observation.")
             app_id = _appid(app_id)
         elif app_id is not None:
-            raise DossierError("Supply a covered app ID only when confirming dated coverage.")
+            raise DossierError("Add a covered app ID only when you confirm a video or article.")
         subject = _subject(row)
         provenance = None
         if decision == "confirmed" and row["kind"] == "identity" and subject.startswith("twitch:"):
@@ -1118,5 +1118,5 @@ def project(run_id, *, home=None, now=None, as_of=None, audience="private"):
     context["policies"] = list(policies.values())
     output = dossier.project_dossier(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode(), context)
     if "error" in output:
-        raise DossierError("The available records do not fit the report evidence contract.")
+        raise DossierError("These records can't be turned into a report. Check them with gamecrowds dedupe.")
     return output

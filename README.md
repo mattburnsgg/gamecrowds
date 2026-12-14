@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Find YouTubers and Twitch streamers who covered games like yours, with direct links to the videos that prove it. A verifiable creator shortlist with zero scraped email lists, built as an open-source local CLI and MCP server with 17 tools.
+  Find YouTubers and Twitch streamers who covered games like yours, with direct links to their videos, plus their public contact page when we find one. It's a free, open-source command-line tool and MCP server with 17 tools that runs on your own computer.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
-GameCrowds is an open-source local Python CLI and stdio MCP server with 17 tools for indie game developers across genres. It runs on your machine, on your own free API keys, and keeps everything it finds in local SQLite files you can export to JSON, CSV or Markdown.
+GameCrowds helps indie game developers across genres find the creators most likely to care about their game. Give it your Steam link and it finds comparable games, then shows you who covered them, with links to every video so you can check each match yourself. It runs on your computer with your own free API keys, works from the command line or inside your AI tool through 17 MCP tools, and saves everything in local SQLite files you can export to JSON, CSV or Markdown.
 
 ## See a real result first
 
@@ -38,7 +38,7 @@ At [gamecrowds.com](https://gamecrowds.com), you can browse example game reports
   <img src="oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
 </p>
 
-GameCrowds is built as a high-precision shortlist you can verify yourself, not a claim of a complete creator database. In the latest horror benchmark ([BENCHMARK.md](oss/gamecrowds/BENCHMARK.md), Test 4 v6), 35 of 35 top picks were rated relevant with 0 of 66 wrong-game proofs and 0 false matches on games with no coverage, while finding 5 of 136 known creators.
+GameCrowds aims for a short list you can trust and check yourself, so it favors accuracy over volume. In the latest horror benchmark ([BENCHMARK.md](oss/gamecrowds/BENCHMARK.md), test 4, v6), all 35 top picks were rated relevant, none of the 66 video links pointed to the wrong game, and the game nobody had covered got no false matches. That same run found 5 of the 136 creators known to have covered the test games, and the benchmark page explains why it missed the rest.
 
 ## Quickstart
 
@@ -56,8 +56,8 @@ Replace `1145350` with any Steam app ID or store link from a similar game.
 `doctor` checks your setup and makes zero API calls. `comps` needs no key at all. Here is `comps` against the offline test fixture (`Lantern Hollow`, an invented horror game):
 
 ```text
-Comps for Lantern Hollow (app 9100001). Comps are suggestions from Steam tags: edit before use.
-Scored with equal tag weights: every shared Steam tag counts the same. For weighted scoring, build a tag-weight table with gamecrowds idf-build and set GAMECROWDS_IDF_PATH to it.
+Comps for Lantern Hollow (app 9100001). Comps are suggestions based on Steam tags, so edit them before you use them.
+Scored with equal tag weights: every shared Steam tag counts the same. For weighted scoring, build a tag weight table with gamecrowds idf-build and set GAMECROWDS_IDF_PATH to it.
 Key tags: Horror, Psychological Horror, Survival Horror
 
   #  app id    score   name  [how it was picked]
@@ -90,7 +90,7 @@ Add a YouTube key and run `gamecrowds leads 1145350` for the creators who covere
 <details>
 <summary>Verified staged source install</summary>
 
-The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](oss/gamecrowds/tools/release.py), including the report contract files kept outside this folder, so run it from the repository root.
+The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](oss/gamecrowds/tools/release.py), including the shared report schema and test fixtures in `shared/dossier/v1/`, so run it from the repository root.
 
 1. Install `pipx` and restart your terminal:
 
@@ -141,24 +141,24 @@ The quickstart installs straight from the folder. The staged install below is th
 ## Why GameCrowds
 
 - **Zero runtime dependencies.** The package uses the Python 3.10+ standard library and nothing else, so there is nothing extra to install or audit.
-- **Local-first, with clear data boundaries.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
+- **Stays on your computer.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
 - **Made for AI tools.** A native MCP server with 17 tools, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
 - **Tested offline.** 373 tests run against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
-- **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag weight table to weight rare tags more heavily. Add or remove comps before searching creators.
-- **Coverage tracker.** Searches YouTube for videos of your own game. A video matches when its description links your Steam page or when its title passes an identity check that discards sequels, look-alikes and listicles. You confirm each video on the command line, and new searches never overwrite your decisions.
-- **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each one on the list. Open each video before pitching, and export the list to CSV. GameCrowds stores no personal contact details.
-- **Creator reports and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local game report. `dedupe` sorts creators into new creators to pitch and Already Covered, using the coverage of your game that the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
+- **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag weight table so rare tags count for more. Add or remove comps before searching creators.
+- **Coverage tracker.** Searches YouTube for videos of your own game. A video counts when its description links your Steam page, or when its title clearly names your game and not a sequel, a look-alike or a listicle. You confirm each video on the command line, and new searches never overwrite your decisions.
+- **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each creator on the list. Open each video before you pitch, and export the list to CSV. The list has public channel links only, with no email addresses.
+- **Creator reports and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local game report. `dedupe` splits creators into new creators to pitch and creators who already covered your game, based on what the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
 - **Pitch angles from Steam reviews.** Fetch recent player reviews of a comp into your AI tool to summarize what players praise and dislike. GameCrowds makes no LLM API call of its own.
 
 Benchmark behavior and misses are documented in [benchmark results](oss/gamecrowds/BENCHMARK.md).
 
 ## Use it with your AI tool
 
-GameCrowds runs as a local stdio MCP server with 17 tools (`gamecrowds mcp`). Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
+Ask your AI tool for comps, creator leads or a game report in plain words, and it calls GameCrowds for you. Start the MCP server with `gamecrowds mcp` and connect it using one of the setups below. Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
   <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local report workflow, and optional paid DataForSEO" width="820">
@@ -169,7 +169,7 @@ The 17 tools:
 - **Zero-quota setup checks:** `quota_status`, `dossier_doctor`
 - **Comps, coverage, leads and reviews:** `find_comps`, `track_coverage`, `list_coverage`, `find_leads`, `export_csv`, `comp_reviews`, `refresh_data`
 - **Free keyless feeds:** `steam_news`, `steam_top_played`, `bluesky_posts`, `youtube_channel_feed`
-- **Local report workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export` (the `dossier_*` names refer to GameCrowds' local report workflow, not a hosted service)
+- **Local game reports:** `dossier_scan`, `dossier_dedupe`, `dossier_export` (these build the game report on your own computer)
 - **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`, `DATAFORSEO_API_KEY` or `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD`, and `allow_paid: true` per call)
 
 ### Claude Code plugin
@@ -328,11 +328,11 @@ gamecrowds dedupe RUN
 gamecrowds export RUN dossier --format json
 ```
 
-Initial preparation makes zero provider calls. Run a provider scan with `gamecrowds scan 9100001 --run RUN --live --providers youtube` (or `twitch`, `igdb`). Exports come in `json`, `csv` or `markdown`. On the command line, `gamecrowds export RUN dossier --format markdown --as-of 2026-12-01T00:00:00Z` sets an optional UTC view time. Through MCP, `dossier_export` takes `run`, `format` and an optional `as_of` parameter in the same format.
+`scan` without `--live` sets up the report and makes no API calls. Run a live scan with `gamecrowds scan 9100001 --run RUN --live --providers youtube` (or `twitch`, `igdb`). Exports come in `json`, `csv` or `markdown`. On the command line, `gamecrowds export RUN dossier --format markdown --as-of 2026-12-01T00:00:00Z` sets an optional UTC view time. Through MCP, `dossier_export` takes `run`, `format` and an optional `as_of` parameter in the same format.
 
 ### Optional: weighted comp scoring
 
-With `GAMECROWDS_IDF_PATH` unset, every shared Steam tag counts the same, and the result says so. To weight rare tags more heavily, compile a tag weight file from any Steam tag corpus you have permission to use (one JSON entry per game with `id` and `tag_ids`). Try the included example corpus offline from `oss/gamecrowds`:
+With `GAMECROWDS_IDF_PATH` unset, every shared Steam tag counts the same, and the result says so. To weight rare tags more heavily, build a tag weight file from a set of Steam games and their tags that you're allowed to use (one JSON entry per game with `id` and `tag_ids`). Try the included example corpus offline from `oss/gamecrowds`:
 
 ```text
 gamecrowds idf-build tests/fixtures/idf_corpus_synthetic.json gamecrowds-example-idf.tsv
@@ -349,12 +349,12 @@ What leaves your machine:
 - Twitch and IGDB are contacted only during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
 - Nothing is sent to any GameCrowds server.
 
-GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local game reports in `dossiers-v1.sqlite3` inside `GAMECROWDS_HOME` (or your default local data folder). Video descriptions are dropped before storage, email-shaped strings are masked, and every YouTube video carries its fetch timestamp. Schedule `gamecrowds purge-expired` before continuous report collection to prune expired payloads without network requests.
+GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local game reports in `dossiers-v1.sqlite3` inside `GAMECROWDS_HOME` (or your default local data folder). GameCrowds doesn't save video descriptions, hides anything that looks like an email address, and records when it fetched each YouTube video. If you run report scans regularly, schedule `gamecrowds purge-expired` too. It clears out old cached results without going online.
 
 Live report providers are off by default. Each one needs its own switch and credentials, on the command line and through MCP alike:
 
 - `GAMECROWDS_DOSSIER_YOUTUBE=1` with `GAMECROWDS_YOUTUBE_API_KEY` turns on YouTube checks in report scans.
-- `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` turns on single page Twitch VOD scans for reviewed category mappings.
+- `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET` turns on Twitch VOD scans (one page of results per scan) for games whose Twitch category you've confirmed.
 - `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` turns on IGDB checks, using the same Twitch client ID and secret.
 - `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` gates only the MCP server. There, `dossier_scan` makes live calls only when the server started with this switch and the call passes `live: true`. The CLI does not read it.
 
@@ -369,8 +369,8 @@ Live report providers are off by default. Each one needs its own switch and cred
 | Steam Top Played | `gamecrowds top-played` | `steam_top_played` | Free, no key |
 | Bluesky public search | `gamecrowds bluesky` | `bluesky_posts` | Free, no key |
 | YouTube Channel RSS | `gamecrowds channel-feed` | `youtube_channel_feed` | Free, no key, zero YouTube quota |
-| YouTube Data API v3 (search, videos) | `track`, `leads`, `refresh`, `scan --live --providers youtube` | `track_coverage`, `find_leads`, `refresh_data`, `dossier_scan` | Free BYO key, $0 vendor deposit |
-| Twitch Helix (videos) | `scan --live --providers twitch` | `dossier_scan` with `live: true` | Free BYO key, $0 vendor deposit |
+| YouTube Data API v3 (search, videos) | `track`, `leads`, `refresh`, `scan --live --providers youtube` | `track_coverage`, `find_leads`, `refresh_data`, `dossier_scan` | Free with your own key |
+| Twitch Helix (videos) | `scan --live --providers twitch` | `dossier_scan` with `live: true` | Free with your own key |
 | IGDB (games) | `scan --live --providers igdb` | `dossier_scan` with `live: true` | Free BYO key, same Twitch application |
 | DataForSEO Google Ads Search Volume | `gamecrowds search-volume` | `dataforseo_signals` kind `search_volume` | Optional paid, off by default |
 | DataForSEO YouTube Organic SERP | `gamecrowds serp-youtube` | `dataforseo_signals` kind `youtube_serp` | Optional paid, off by default |
@@ -393,7 +393,7 @@ To get a YouTube key, create a project in the [Google Cloud console](https://con
 - Windows (`cmd` or PowerShell): `setx GAMECROWDS_YOUTUBE_API_KEY "your-key"`, then open a new terminal
 - macOS or Linux (`~/.zshrc` or `~/.bashrc`): `export GAMECROWDS_YOUTUBE_API_KEY=your-key`
 
-`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a five comp leads scan costs 5 searches and 5 units, and `gamecrowds refresh` costs 1 unit per 50 saved videos with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
+`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a leads scan across five comps costs 5 searches and 5 units, and `gamecrowds refresh` costs 1 unit per 50 saved videos with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
 
 ## How it works
 
@@ -410,7 +410,7 @@ flowchart LR
 
 1. Steam's keyless Web API returns your game's tags. GameCrowds runs tag searches and scores the results by shared tags.
 2. With your YouTube key set, it searches for videos of your comps and of your own game. Report scans can add Twitch VODs and IGDB game records when you turn those providers on.
-3. Each video passes an identity check before it counts: a link to the game's Steam page in the description, or a title that names the right game and not a sequel, look-alike or listicle.
+3. Each video is checked before it counts. It needs a link to the game's Steam page in its description, or a title that names the right game and not a sequel, a look-alike or a listicle.
 4. Everything lands in local SQLite. The CLI, the exports and the MCP tools all read the same store.
 
 ## For builders and contributors
@@ -424,8 +424,8 @@ GameCrowds is one Python package with a CLI and an MCP server on top of the same
 | `service.py` | The operations behind both the CLI and the MCP server, returning plain data |
 | `comps.py`, `names.py`, `idf.py` | The comp finder, shared name rules and optional tag weights |
 | `steam.py`, `youtube.py`, `games.py` | Steam's keyless Web API, YouTube calls on your key and cached game facts |
-| `matching.py`, `c1.py`, `genre.py`, `devchan.py` | Video identity checks, ported from the frozen benchmark |
-| `dossier_service.py`, `dossier_sources.py`, `dossier_transport.py` | Local report capture, bounded candidate collection and fixed-route provider HTTP |
+| `matching.py`, `c1.py`, `genre.py`, `devchan.py` | The checks that confirm a video is about the right game, the same ones the benchmark used |
+| `dossier_service.py`, `dossier_sources.py`, `dossier_transport.py` | Local game report scans, capped provider requests and the HTTP calls to each provider |
 | `dossier.py`, `dossier_store.py` | Local report projection and its SQLite store |
 | `store.py`, `config.py` | The local SQLite store, data folder and provider hosts |
 
@@ -435,7 +435,7 @@ Run the offline suite from `oss/gamecrowds`:
 python -I -B -m unittest discover -s tests -v
 ```
 
-The suite runs against a local test server that imitates Steam and YouTube (`tests/standin.py`), with invented games, creators and videos. Read [CONTRIBUTING.md](oss/gamecrowds/CONTRIBUTING.md) for the parity checklists before adding a tool, a provider or a file. Report security issues privately as described in [SECURITY.md](oss/gamecrowds/SECURITY.md). Reproducible bug reports belong in GitHub Issues, with your GameCrowds version, command or MCP tool name, operating system and a minimal reproduction using synthetic data. Remove API keys and private data first.
+The suite runs against a local test server that imitates Steam and YouTube (`tests/standin.py`), with invented games, creators and videos. Read [CONTRIBUTING.md](oss/gamecrowds/CONTRIBUTING.md) for the parity checklists before adding a tool, a provider or a file. Report security issues privately as described in [SECURITY.md](oss/gamecrowds/SECURITY.md). Reproducible bug reports belong in GitHub Issues, with your GameCrowds version, command or MCP tool name, operating system and a minimal reproduction using made-up example data. Remove API keys and private data first.
 
 ### Verify a local release candidate
 

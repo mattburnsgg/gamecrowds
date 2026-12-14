@@ -24,7 +24,7 @@ python -I -B tools/release.py verify /absolute/path/to/new-candidate --wheels /a
 
 ## Start with an issue
 
-Open a short issue before a large pull request. Say what you tried, what happened and what you expected, with a synthetic or public Steam AppID that reproduces it. For a new provider or workflow, describe the request it makes and the key it needs before you write code, because outbound data is a design decision here. Small fixes, test additions and documentation corrections can go straight to a pull request.
+Open a short issue before a large pull request. Say what you tried, what happened and what you expected, with a made-up test app ID or a public Steam app ID that reproduces it. For a new provider or workflow, describe the request it makes and the key it needs before you write code, because GameCrowds keeps a careful list of everything that leaves the user's computer. Small fixes, test additions and documentation corrections can go straight to a pull request.
 
 If an AI tool helped write your change, you are still its author. Run it yourself, read every line, and confirm the offline suite and the release check pass on your machine before you open the pull request.
 

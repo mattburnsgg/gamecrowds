@@ -192,8 +192,8 @@ class Item8RecallNote(helpers.StandinCase):
     def test_note(self):
         n = service.LEADS_NOTE
         self.assertTrue(n.endswith('This lead search scores comparable games by shared Steam tags and checks each video '
-                                   'names the right game, using YouTube results from your own key. How the matching '
-                                   'performs on real games: BENCHMARK.md in the GameCrowds repository.'))
+                                   'names the right game, using YouTube results from your own key. To see how the matching '
+                                   'performs on real games, read BENCHMARK.md in the GameCrowds repository.'))
         for jargon in ('v6', 'C1', 'comp rules'):
             self.assertNotIn(jargon, n)
         for gone in ('test 4', '5 of 136', 'December', 'latest', 'DECISIONS', 'test 3', '1 of 105', 'five or six'):

@@ -55,7 +55,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Use a synthetic AppID from the test stand-in or a public Steam AppID. Remove keys and private data.
+      description: Use a made-up app ID from the test stand-in or a public Steam app ID. Remove keys and private data.
       placeholder: |
         1. gamecrowds comps https://store.steampowered.com/app/<public app id>/
         2. ...

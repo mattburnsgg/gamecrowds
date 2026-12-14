@@ -114,7 +114,7 @@ class EndToEnd(helpers.StandinCase):
     def test_cli_then_mcp_then_leak_check(self):
         out = self.cli('comps', URL, '--candidates', '9200011')
         self.assertIn('Cellar Door', out)
-        self.assertIn('edit before use', out)
+        self.assertIn('edit them before you use them', out)
         self.cli('edit-comps', URL, '--add', '9200002')
         out = self.cli('track', URL, '--pages', '2')
         self.assertIn('10 videos returned, 5 to check, 3 filtered out with a reason, 2 not about it. 2 searches, 1 unit spent.', out)

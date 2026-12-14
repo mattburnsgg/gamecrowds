@@ -133,13 +133,13 @@ def c1_reason(title, comp_name, variants, siblings, generic=False, rules='GSNCPQ
             sib += [(a, b, s) for a, b, _ in find_spans(title, [ns])]
         if sib and all(any(c <= a and b <= d and (c, d) != (a, b) for c, d, _ in sib) for a, b in full_spans):
             inner = [s for c, d, s in sib if any(c <= a and b <= d for a, b in full_spans)]
-            return 'S names the sibling Steam app "%s"' % inner[0]
+            return 'S names another Steam game, "%s"' % inner[0]
     elif 'S' in rules:
         for s in siblings:
             ns = norm_title(s)
             for c, d, _ in find_spans(title, [ns]):
                 if all(c <= a and b <= d for a, b, _ in names):
-                    return 'S names the sibling Steam app "%s"' % s
+                    return 'S names another Steam game, "%s"' % s
     own_tokens = set(re.findall(r'[a-z0-9]+', (comp_name or '').lower()))
     iso_needed = generic or not full_spans
     iso_ok = False
@@ -154,9 +154,9 @@ def c1_reason(title, comp_name, variants, siblings, generic=False, rules='GSNCPQ
             m = re.search(r'([^:]*\w[^:]*):\s*$', seg)
             last = seg_words(m.group(1))[-1:] if m else []
             if last and not only_vocab(last[0]):
-                return 'P the comp name is the subtitle of another name ("%s")' % seg.strip()
+                return 'P the game name is the subtitle of another name ("%s")' % seg.strip()
         if 'Q' in rules and v not in fulls and re.match(r'\s*:\s*\w', after):
-            return 'Q only part of the comp name, followed by another subtitle'
+            return 'Q only part of the game name, followed by another subtitle'
         if 'N' in rules:
             sep = SEP.match(after)
             rest = after[sep.end():] if sep else after
@@ -168,7 +168,7 @@ def c1_reason(title, comp_name, variants, siblings, generic=False, rules='GSNCPQ
         if only_vocab(bseg) and only_vocab(aseg):
             iso_ok = True
     if 'I' in rules and iso_needed and not iso_ok:
-        return 'I the name does not stand alone (%s)' % ('generic name' if generic else 'only part of the name')
+        return 'I the name doesn\'t stand alone (%s)' % ('generic name' if generic else 'only part of the name')
     return None
 
 

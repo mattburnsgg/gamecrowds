@@ -141,7 +141,7 @@ class IDFSetup(StandinCase):
         if os.name == 'nt':
             with patch.object(idf, 'windows_drive_type', return_value=4) as drive_type, \
                     patch.object(Path, 'lstat', side_effect=AssertionError('disk I/O')):
-                with self.assertRaisesRegex(idf.IDFError, 'local filesystem'):
+                with self.assertRaisesRegex(idf.IDFError, 'local drive'):
                     idf.load_idf(r'Z:\invented\table.tsv')
                 drive_type.assert_called_once_with('Z:\\')
 

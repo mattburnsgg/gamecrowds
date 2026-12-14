@@ -72,15 +72,15 @@ def _show_leads(r):
         print('No leads found.')
     for l in r['leads']:
         print('%s  %s' % (l['creator'], l['channel_url']))
-        print('    covered: %s. Latest proof %s' % (', '.join(l['comps_covered']), l['latest_proof_date']))
+        print('    covered: %s. Latest video %s' % (', '.join(l['comps_covered']), l['latest_proof_date']))
         for p in l['proofs'][:3]:
             print('    %s  %s  %s' % (p['published_at'][:10], p['url'], p['title']))
             print('        matched on: %s' % p['matched_on'])
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog='gamecrowds', description='Find comps for your Steam game, track YouTube coverage of it, '
-                                'and list creators who covered your comps. Runs on your own YouTube key.')
+    p = argparse.ArgumentParser(prog='gamecrowds', description='Find games like yours on Steam, track YouTube videos of your own game, '
+                                'and list the creators who covered games like yours. Runs on your computer with your own free YouTube key.')
     p.add_argument('--version', action='version', version='gamecrowds ' + __version__)
     p.add_argument('--json', action='store_true', help='print JSON instead of text')
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -90,14 +90,14 @@ def build_parser():
     s.add_argument('output', metavar='OUTPUT_TSV')
     s = sub.add_parser('comps', help='suggest comps from shared Steam tags (set GAMECROWDS_IDF_PATH for weighted scoring)')
     s.add_argument('steam_url')
-    s.add_argument('--candidates', nargs='*', default=[], help='extra app ids or URLs for the pool, such as Steam\'s More Like This games')
-    s.add_argument('--named', nargs='*', default=[], help='app ids of games you compare your game to. The best one is promoted into the top 5')
+    s.add_argument('--candidates', nargs='*', default=[], help='extra app IDs or URLs to consider, such as the games in Steam\'s More Like This row')
+    s.add_argument('--named', nargs='*', default=[], help='app IDs of games you compare your game to. The best match moves into the top 5')
 
     s = sub.add_parser('edit-comps', help='add or remove comps used for leads')
     s.add_argument('steam_url')
     s.add_argument('--add', nargs='*', default=[])
     s.add_argument('--remove', nargs='*', default=[])
-    s.add_argument('--reset', nargs='*', default=[], help='undo your edit for these app ids')
+    s.add_argument('--reset', nargs='*', default=[], help='undo your edit for these app IDs')
 
     s = sub.add_parser('track', help='search YouTube for videos of your game (1 search and 1 unit a page)')
     s.add_argument('steam_url')
@@ -124,13 +124,13 @@ def build_parser():
 
     s = sub.add_parser('leads', help='creators who covered your comps, a starting list to check before you pitch (1 search and 1 unit per comp)')
     s.add_argument('steam_url')
-    s.add_argument('--comps', nargs='*', help='app ids to search instead of the saved comps')
+    s.add_argument('--comps', nargs='*', help='app IDs to search instead of the saved comps')
     s.add_argument('--budget', type=int)
 
     s = sub.add_parser('export', help='write a leads or coverage CSV, or export a local game report')
     s.add_argument('steam_url', metavar='GAME_OR_RUN', help='Steam URL or app ID for leads and coverage, run ID for a local report')
     s.add_argument('kind', choices=['leads', 'coverage', 'dossier'])
-    s.add_argument('--out', help='output path. Legacy CSV defaults to the exports folder. Local report defaults to stdout')
+    s.add_argument('--out', help='where to save the file. Leads and coverage CSVs go to the exports folder by default. A local report prints to the terminal unless you set a path')
     s.add_argument('--format', choices=['json', 'csv', 'markdown'])
     s.add_argument('--as-of', help='report view time as YYYY-MM-DDTHH:MM:SSZ, current permissions still apply')
 
@@ -175,7 +175,7 @@ def build_parser():
     s.add_argument('run')
     s.add_argument('observation')
     s.add_argument('decision', choices=['confirmed', 'rejected'])
-    s.add_argument('--app', help='exact covered AppID when approving a video or an article')
+    s.add_argument('--app', help='the app ID the video or article covers, when you confirm one')
 
     s = sub.add_parser('vet-community', help='vet a reviewed community, thread and rules for the exact local report')
     s.add_argument('run')
@@ -183,9 +183,9 @@ def build_parser():
     s.add_argument('thread')
     s.add_argument('rules')
 
-    sub.add_parser('purge-expired', help='clear a bounded batch of expired report payloads without provider calls')
+    sub.add_parser('purge-expired', help='clear up to 500 expired cached report items, without going online')
 
-    s = sub.add_parser('suppress-dossier', help='withhold a local report creator, channel, game or proof from future reads and exports')
+    s = sub.add_parser('suppress-dossier', help='hide a creator, channel, game or link from all future local report results and exports')
     s.add_argument('source', choices=['owner', 'steam', 'youtube', 'twitch', 'igdb'])
     s.add_argument('identity', help='exact subject or proof identity from the report review output')
 
@@ -194,7 +194,7 @@ def build_parser():
     s.add_argument('--count', type=int, default=50)
     s.add_argument('--type', dest='review_type', choices=['all', 'positive', 'negative'], default='all')
 
-    s = sub.add_parser('refresh', help='re-read stored YouTube videos so their data stays current (1 unit per 50)')
+    s = sub.add_parser('refresh', help='reread saved YouTube videos so their data stays current (1 unit per 50)')
     s.add_argument('--budget', type=int)
 
     s = sub.add_parser('outlet-sample', help='read a local DataForSEO Content Analysis sample without an API call')
@@ -206,7 +206,7 @@ def build_parser():
     s.add_argument('--live', action='store_true', help='former live flag, now refused')
     s.add_argument('--allow-paid', action='store_true', help='former paid flag, now refused')
 
-    sub.add_parser('status', help='data folder, quota used today, and stored data due a refresh')
+    sub.add_parser('status', help='data folder, quota used today, and saved data due for a refresh')
     sub.add_parser('mcp', help='run the MCP server on stdin and stdout (for Claude Code, Codex and other agent tools)')
 
     s = sub.add_parser('news', help='recent official Steam news posts for a game (no API key needed)')
@@ -511,7 +511,7 @@ def main(argv=None):
             r = service.refresh(store, args.budget)
             if not args.json:
                 gone = len(r['not_returned'])
-                print('Re-read %d videos (%s).%s' % (r['videos_reread'], service.spent_text(r['searches_spent'], r['units_spent']),
+                print('Reread %d videos (%s).%s' % (r['videos_reread'], service.spent_text(r['searches_spent'], r['units_spent']),
                                                      ' YouTube no longer returns %d of them.' % gone if gone else ''))
             else:
                 _print_json(r)

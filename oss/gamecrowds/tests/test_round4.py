@@ -241,8 +241,8 @@ class RefreshKeepsEveryBatch(SixtyVideos):
         self.assertEqual(r['videos_reread'], 50)
         self.assertEqual((r['searches_spent'], r['units_spent']), (0, 2))
         self.assertIn('videos.list batch 2 of 2 failed', r['error'])
-        self.assertEqual(r['kept'], 'Kept: 50 of the 60 stored videos, re-read and saved. The other 10 keep their earlier '
-                                    'values. Run gamecrowds refresh again to re-read them.')
+        self.assertEqual(r['kept'], 'Kept: 50 of the 60 stored videos, reread and saved. The other 10 keep their earlier '
+                                    'values. Run gamecrowds refresh again to reread them.')
         fetched = {v: self.store.video(v)['fetched_at'] for v in BULK}
         self.assertTrue(all(fetched[v] != OLD for v in BULK[:50]))
         self.assertTrue(all(fetched[v] == OLD for v in BULK[50:]))
@@ -252,7 +252,7 @@ class RefreshKeepsEveryBatch(SixtyVideos):
         self.srv.fail_videos.add(2)
         code, out, err = run_cli(['refresh'])
         self.assertEqual(code, 1)
-        self.assertEqual(out, 'Re-read 50 videos (0 searches, 2 units).\n')     # N5-2: no "returns 0 of them" clause
+        self.assertEqual(out, 'Reread 50 videos (0 searches, 2 units).\n')     # N5-2: no "returns 0 of them" clause
         self.assertIn('gamecrowds: stopped part-way. videos.list batch 2 of 2 failed', err)
         self.assertIn('Kept: 50 of the 60 stored videos', err)
         self.assertNotIn('..', err)
@@ -498,8 +498,8 @@ class LeadsWording(helpers.StandinCase):
 
     def test_note_cli_and_mcp_text(self):
         n = service.LEADS_NOTE
-        self.assertTrue(n.startswith('Leads: creators whose videos name one of your comps. They are a starting list, each '
-                                     'with the videos that put them on the list. Open one before you pitch.'))
+        self.assertTrue(n.startswith("Leads: creators whose videos name one of your comps. They're a starting list, and each "
+                                     'comes with the videos that put them on the list, so watch one before you pitch.'))
         self.assertIn('scores comparable games by shared Steam tags and checks each video names the right game', n)       # R-OSS-3 sentence kept
         self.assertIn('BENCHMARK.md', n)
         code, out, err = run_cli(['leads', URL, '--comps', '9200001'])

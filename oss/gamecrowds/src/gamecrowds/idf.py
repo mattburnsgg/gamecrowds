@@ -20,14 +20,14 @@ MAX_TAG_ID = 2**32 - 1
 WEIGHT_TOLERANCE = 0.00000051
 COLUMNS = 'tagid\ttag\tdf\tidf'
 HEADER = re.compile(r'# library size N=([1-9][0-9]{0,4}) games; idf = ln\(N / df\); unseen tag idf = ln\(N\) = ([0-9]{1,2}\.[0-9]{6})')
-REQUIRED = ('Set GAMECROWDS_IDF_PATH to a valid local tag-weight TSV for automatic scoring. '
+REQUIRED = ('Set GAMECROWDS_IDF_PATH to a valid local tag weight TSV for automatic scoring. '
             'Create one with gamecrowds idf-build CORPUS_JSON OUTPUT_TSV. '
             'For leads without scoring, give a comp list or use the full game ID for an existing saved comp set.')
 
 
 EQUAL_NOTE = ('Scored with equal tag weights: every shared Steam tag counts the same. For weighted scoring, build a '
-              'tag-weight table with gamecrowds idf-build and set GAMECROWDS_IDF_PATH to it.')
-CUSTOM_NOTE = 'Scored with your tag-weight table from GAMECROWDS_IDF_PATH.'
+              'tag weight table with gamecrowds idf-build and set GAMECROWDS_IDF_PATH to it.')
+CUSTOM_NOTE = 'Scored with your tag weight table from GAMECROWDS_IDF_PATH.'
 
 
 class IDFError(ValueError):
@@ -53,7 +53,7 @@ def windows_drive_type(anchor):
 
 def _validate_windows_drive(anchor):
     if windows_drive_type(anchor) not in (2, 3, 5, 6):
-        raise IDFError('Use a local filesystem for tag-weight files.')
+        raise IDFError('Keep tag weight files on a local drive.')
 
 
 def _reserved(windows):
@@ -85,7 +85,7 @@ def _regular(path, *, new=False):
     for component in reversed(path.parents):
         info = component.lstat()
         if not stat.S_ISDIR(info.st_mode) or _linked(info):
-            raise IDFError('Use an existing local directory without linked path components.')
+            raise IDFError('Use an existing local folder, without symlinks or shortcuts in its path.')
     try:
         info = path.lstat()
     except FileNotFoundError:
@@ -93,7 +93,7 @@ def _regular(path, *, new=False):
             return None
         raise
     if _linked(info) or not stat.S_ISREG(info.st_mode):
-        raise IDFError('Use a regular local file without linked path components.')
+        raise IDFError('Use a regular local file, without symlinks or shortcuts in its path.')
     return info
 
 
@@ -118,16 +118,16 @@ def _bounded_text(path, maximum):
 
 def _positive(text, maximum):
     if not re.fullmatch(r'[1-9][0-9]{0,9}', text) or int(text) > maximum:
-        raise IDFError('The tag-weight file contains an invalid integer.')
+        raise IDFError('The tag weight file contains an invalid whole number.')
     return int(text)
 
 
 def _weight(text, expected):
     if not re.fullmatch(r'[0-9]{1,2}\.[0-9]{6}', text):
-        raise IDFError('The tag-weight file contains an invalid weight.')
+        raise IDFError('The tag weight file contains an invalid weight.')
     value = float(text)
     if not math.isfinite(value) or abs(value - expected) > WEIGHT_TOLERANCE:
-        raise IDFError('The tag-weight file has a weight inconsistent with its document counts.')
+        raise IDFError('The tag weight file has a weight that doesn\'t match its game counts.')
     return value
 
 
@@ -138,7 +138,7 @@ def load_idf(path=None):
         lines = _bounded_text(path, MAX_TSV).splitlines()
         header = HEADER.fullmatch(lines[0]) if lines else None
         if not header or not 3 <= len(lines) <= MAX_TAGS + 2 or lines[1] != COLUMNS:
-            raise IDFError('The tag-weight file has invalid headers or row count.')
+            raise IDFError('The tag weight file has invalid headers or the wrong number of rows.')
         n = _positive(header[1], MAX_DOCUMENTS)
         maximum = math.log(n)
         _weight(header[2], maximum)
@@ -146,11 +146,11 @@ def load_idf(path=None):
         for line in lines[2:]:
             fields = line.split('\t')
             if len(fields) != 4 or not fields[1].strip():
-                raise IDFError('The tag-weight file has an invalid row.')
+                raise IDFError('The tag weight file has an invalid row.')
             tag = _positive(fields[0], MAX_TAG_ID)
             count = _positive(fields[2], n)
             if tag in weights:
-                raise IDFError('The tag-weight file contains a duplicate tag ID.')
+                raise IDFError('The tag weight file lists the same tag ID twice.')
             weights[tag] = _weight(fields[3], math.log(n / count))
         return weights, maximum
     except IDFError as error:
@@ -228,5 +228,5 @@ def build_idf(corpus, output):
         finally:
             temp.unlink()
     except OSError:
-        raise IDFError('Could not read the local corpus or write the tag-weight file.') from None
+        raise IDFError('Couldn\'t read your games file or write the tag weight file.') from None
     return n, len(counts)
