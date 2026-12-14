@@ -30,6 +30,7 @@ MIN_GAP = 0.25
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _last = [0.0]
 STEAM_LINK = re.compile(r'(?:store\.steampowered\.com/(?:agecheck/)?app|steamcommunity\.com/app|s\.team/a)/(\d+)', re.I)
+_TRADEMARK = re.compile(r'[\u2122\u00ae\u00a9]')
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -217,7 +218,7 @@ def search(store, budget, q, pages=1, order='date', published_after=None, keep=N
     keep: called with the ids found so far after every page, so the caller can save what it paid for at once."""
     ids, token = [], None
     for p in range(1, int(pages) + 1):
-        params = {'part': 'id', 'type': 'video', 'maxResults': 50, 'q': q, 'order': order}
+        params = {'part': 'id', 'type': 'video', 'videoCategoryId': '20', 'maxResults': 50, 'q': q, 'order': order}
         if published_after:
             params['publishedAfter'] = published_after
         if token:
@@ -285,8 +286,8 @@ def videos(store, budget, ids):
                     sn = {}
                 # Titles and channel names are free text too: email-shaped strings are masked before storing.
                 recs[v] = {'video_id': v, 'channel_id': str(sn.get('channelId') or ''),
-                           'channel_title': EMAIL.sub('[email removed]', str(sn.get('channelTitle') or '')),
-                           'title': EMAIL.sub('[email removed]', str(sn.get('title') or '')),
+                           'channel_title': _TRADEMARK.sub('', EMAIL.sub('[email removed]', str(sn.get('channelTitle') or ''))),
+                           'title': _TRADEMARK.sub('', EMAIL.sub('[email removed]', str(sn.get('title') or ''))),
                            'published_at': str(sn.get('publishedAt') or ''), 'fetched_at': ts, 'status': 'ok'}
             else:
                 recs[v] = {'video_id': v, 'channel_id': '', 'channel_title': '', 'title': '', 'published_at': '',

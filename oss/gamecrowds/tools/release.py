@@ -23,6 +23,7 @@ DOSSIER_FIXTURE_HASHES = {
 MAX_DOSSIER_FIXTURE_BYTES = 2 * 1024 * 1024
 FILES = (
     ".env.example",
+    ".gitattributes",
     ".github/workflows/verify.yml",
     ".gitignore",
     "BENCHMARK.md",

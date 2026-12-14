@@ -111,6 +111,19 @@ class Client(helpers.StandinCase):
         cols = [r[1] for r in sqlite3.connect(self.store.path).execute('PRAGMA table_info(videos)')]
         self.assertNotIn('description', cols)
 
+    def test_search_sends_gaming_category(self):
+        b = youtube.Budget(300)
+        youtube.search(self.store, b, '"Lantern Hollow"')
+        reqs = self.youtube_requests()
+        self.assertTrue(reqs, 'expected at least one YouTube request')
+        self.assertEqual(reqs[0][1].get('videoCategoryId'), '20')
+
+    def test_trademark_chars_stripped_from_stored_titles(self):
+        self.assertEqual(youtube._TRADEMARK.sub('', 'Cellar Door\u2122'), 'Cellar Door')
+        self.assertEqual(youtube._TRADEMARK.sub('', 'Game\u00ae Edition'), 'Game Edition')
+        self.assertEqual(youtube._TRADEMARK.sub('', '\u00a92026 Studio'), '2026 Studio')
+        self.assertEqual(youtube._TRADEMARK.sub('', 'No symbols here'), 'No symbols here')
+
 
 if __name__ == '__main__':
     unittest.main()

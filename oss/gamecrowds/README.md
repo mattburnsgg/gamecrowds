@@ -46,7 +46,8 @@ You need Python 3.10 or later, Git and [pipx](https://pipx.pypa.io/stable/instal
 
 ```sh
 git clone https://github.com/mattburnsgg/gamecrowds.git
-pipx install ./gamecrowds/oss/gamecrowds
+cd gamecrowds
+pipx install ./oss/gamecrowds
 gamecrowds doctor
 gamecrowds comps https://store.steampowered.com/app/1145350/
 ```
@@ -169,7 +170,7 @@ The 17 tools:
 - **Zero-quota setup checks:** `quota_status`, `dossier_doctor`
 - **Comps, coverage, leads and reviews:** `find_comps`, `track_coverage`, `list_coverage`, `find_leads`, `export_csv`, `comp_reviews`, `refresh_data`
 - **Free keyless feeds:** `steam_news`, `steam_top_played`, `bluesky_posts`, `youtube_channel_feed`
-- **Local report workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export`
+- **Local report workflow:** `dossier_scan`, `dossier_dedupe`, `dossier_export` (the `dossier_*` names refer to GameCrowds' local report workflow, not a hosted service)
 - **Optional paid DataForSEO:** `dataforseo_signals` (off by default, requires `GAMECROWDS_ENABLE_PAID_LIVE=1`, `DATAFORSEO_API_KEY` or `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD`, and `allow_paid: true` per call)
 
 ### Claude Code plugin

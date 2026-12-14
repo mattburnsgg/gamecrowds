@@ -107,7 +107,7 @@ def youtube_scan(apps, key, call, now, *, searches=YT_PAGES, chunks=YT_CHUNKS):
     for appid, title in list(apps.items())[:searches]:
         ids = call(
             "youtube.search", "youtube.search:" + appid, _youtube_ids, headers=headers,
-            query={"part": "id", "type": "video", "maxResults": YT_RESULTS, "q": title,
+            query={"part": "id", "type": "video", "videoCategoryId": "20", "maxResults": YT_RESULTS, "q": title,
                    "fields": "items(id(kind,videoId)),nextPageToken"},
         )
         for identity in ids or []:

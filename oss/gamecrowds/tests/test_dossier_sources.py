@@ -76,6 +76,7 @@ class ProviderScans(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual([entry[0] for entry in calls], ["youtube.search", "youtube.search", "youtube.videos"])
         self.assertEqual(calls[0][2]["query"]["maxResults"], 25)
+        self.assertEqual(calls[0][2]["query"]["videoCategoryId"], "20")
         self.assertNotIn("pageToken", calls[0][2]["query"])
         self.assertNotIn("description", calls[2][2]["query"]["fields"])
         self.assertNotIn("statistics", calls[2][2]["query"]["fields"])
