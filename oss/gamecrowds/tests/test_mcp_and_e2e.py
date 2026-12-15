@@ -153,9 +153,9 @@ class EndToEnd(helpers.StandinCase):
         self.assertEqual([v['video_id'] for v in resps[3]['result']['structuredContent']['videos']], ['vidLH00001'])
         self.assertEqual([l['creator'] for l in resps[4]['result']['structuredContent']['leads']], ['Mixed Bag'])
         self.assertTrue(os.path.exists(resps[5]['result']['structuredContent']['path']))
-        # track: 2 searches, 1 unit. leads over 6 saved comps: 6 searches, 3 units. find_leads on 1 comp: 1 search, 1 unit.
+        # track: 2 searches, 1 unit. leads over 6 saved comps: 6 searches, 3 videos + 1 channels = 4 units. find_leads on 1 comp: 1 search, 1 unit (channel cached).
         q = resps[7]['result']['structuredContent']
-        self.assertEqual((q['searches_today'], q['units_today']), (2 + 6 + 1, 1 + 3 + 1))
+        self.assertEqual((q['searches_today'], q['units_today']), (2 + 6 + 1, 1 + 4 + 1))
         self.assertEqual((q['daily_searches'], q['daily_units']), (100, 10000))
 
         # Leak check over every file the tool wrote: no key, no page token, no description text, no email.
@@ -170,7 +170,9 @@ class EndToEnd(helpers.StandinCase):
         # Every request went to the stand-in, and every YouTube request carried the dummy key only.
         yt = self.youtube_requests()
         self.assertTrue(yt)
-        self.assertTrue(all(q.get('key') == world.DUMMY_KEY for _, q in yt))
+        self.assertTrue(all('key' not in q for _, q in yt))
+        self.assertTrue(self.srv.youtube_keys)
+        self.assertTrue(all(k == world.DUMMY_KEY for k in self.srv.youtube_keys))
 
     def test_stdio_mcp_dossier_lifecycle(self):
         proc = subprocess.Popen(

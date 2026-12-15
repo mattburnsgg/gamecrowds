@@ -153,7 +153,7 @@ class TrackKeepsEveryBatch(SixtyVideos):
         self.assertEqual(p.unread, BULK[50:])
         self.assertEqual(p.links['vidBULK0001'], {'9100001'})
         self.assertEqual(set(p.recs['vidBULK0001']), {'video_id', 'channel_id', 'channel_title', 'title', 'published_at',
-                                                       'fetched_at', 'status'})
+                                                       'fetched_at', 'status', 'view_count'})
         blob = json.dumps(p.recs)
         self.assertNotIn('Played it', blob)
         self.assertNotIn('description', blob)
@@ -293,7 +293,7 @@ class LeadsKeepEveryComp(helpers.StandinCase):
         self.srv.requests.clear()
         r = service.leads(self.store, URL, comp_ids=self.COMPS)
         self.assertEqual(self.searches(), ['"Cellar Door"', '"Static Rooms"'])
-        self.assertEqual((r['searches_spent'], r['units_spent']), (2, 3))    # The Quiet Ward read from its kept ids: no search for it
+        self.assertEqual((r['searches_spent'], r['units_spent']), (2, 4))    # The Quiet Ward read from its kept ids + 1 channels.list unit
         self.assertIsNone(r['error'])
         self.assertEqual(r['comps_searched'], self.COMPS)
         self.assertEqual(r['comps_resumed'], ['9200002'])
@@ -401,11 +401,11 @@ class OneOffCompsDeleteNothing(helpers.StandinCase):
         r = service.leads(self.store, URL)
         self.assertNotIn('"Static Rooms"', self.searches())
         self.assertEqual(r['comps_resumed'], ['9200010'])
-        # Cellar Door's search and read, Static Rooms read from its kept ids, then three searches that return nothing.
-        self.assertEqual((r['searches_spent'], r['units_spent']), (4, 2))
-        calls = self.store.calls()   # the stopped saved run (2, 2), the one-off run (1, 1) and this run (4, 2)
+        # Cellar Door's search and read, Static Rooms read from its kept ids, three empty searches, plus 1 channels.list unit for Mixed Bag.
+        self.assertEqual((r['searches_spent'], r['units_spent']), (4, 3))
+        calls = self.store.calls()   # the stopped saved run (2, 2), the one-off run (1, 2) and this run (4, 3)
         self.assertEqual((sum(1 for c in calls if c['bucket'] == 'searches'), sum(c['cost'] for c in calls if c['bucket'] == 'units')),
-                         (2 + 1 + 4, 2 + 1 + 2))
+                         (2 + 1 + 4, 2 + 2 + 3))
         self.assertIsNone(self.store.unread('leads', '9100001', '9200010'))
         self.assertIn('Mixed Bag', [l['creator'] for l in r['leads']])
         return r
@@ -781,7 +781,7 @@ class TwoQuotaBuckets(helpers.StandinCase):
         sc = call_tool('quota_status', {})['structuredContent']
         self.assertEqual((sc['searches_today'], sc['daily_searches'], sc['units_today'], sc['daily_units']), (2, 100, 1, 10000))
         code, out, err = run_cli(['leads', URL, '--comps', '9200001', '9200002'])
-        self.assertIn('\n2 searches, 2 units spent. Export them', out)
+        self.assertIn('\n2 searches, 3 units spent. Export them', out)
         code, out, err = run_cli(['refresh'])
         self.assertIn('(0 searches, 1 unit). YouTube no longer returns 1 of them.\n', out)    # vidLH00008
 

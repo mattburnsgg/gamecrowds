@@ -86,6 +86,9 @@ class CE02NoRedirectTest(unittest.TestCase):
 
         class RedirectHandler(BaseHTTPRequestHandler):
             def do_POST(self):
+                size = int(self.headers.get('Content-Length') or 0)
+                if size > 0:
+                    self.rfile.read(min(size, 65536))
                 hits.append((self.path, self.headers.get('Authorization')))
                 if self.path.startswith('/v3/'):
                     self.send_response(307)
@@ -120,6 +123,7 @@ class CE02NoRedirectTest(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+            thread.join(timeout=2)
 
 
 class CE03DataForSEOEnvelopeTest(unittest.TestCase):

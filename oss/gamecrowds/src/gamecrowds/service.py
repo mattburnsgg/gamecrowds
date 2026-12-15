@@ -4,7 +4,7 @@ import csv
 import os
 import re
 
-from . import comps, config, games, idf, matching, steam, youtube
+from . import c1, comps, config, games, idf, matching, steam, youtube
 from .store import read_saved_comp_base
 from .names import norm_title
 
@@ -22,6 +22,10 @@ MATCHED_ON = {
     'another game': 'title, but the description links another Steam app',
     'C1': 'title, but it failed the game-name check',
     'longer name': 'title names a longer game name',
+    'platform channel': 'title, but this is an official platform or store channel',
+    'tech support': 'title looks like a tech-support or crash-fix guide',
+    'colliding topic': 'title names an unrelated franchise or colliding topic',
+    'wrong subject': 'title uses the game name in a different subject',
 }
 STAGES = ('demo', 'playtest', 'early access', 'full release', 'unknown')
 FORMATS = ('full playthrough', 'demo play', 'first look', 'review', 'tips', 'hardware test', 'mention')
@@ -235,7 +239,7 @@ def list_coverage(store, steam_url, statuses=None):
         'video_id': r['video_id'], 'url': watch_url(r['video_id']), 'title': r['title'], 'channel': r['channel_title'],
         'channel_url': channel_url(r['channel_id']), 'published_at': r['published_at'], 'status': r['status'],
         'matched_on': MATCHED_ON.get(r['rule'], r['rule']), 'rule': r['rule'], 'detail': r['detail'], 'flag': r['flag'], 'stage': r['stage'], 'format': r['format'],
-        'language': r['language'], 'note': r['note'], 'fetched_at': r['fetched_at']} for r in rows]}
+        'language': r['language'], 'note': r['note'], 'view_count': r.get('view_count'), 'fetched_at': r['fetched_at']} for r in rows]}
 
 
 VIDEO_URL = re.compile(r'(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|live/|embed/)|youtu\.be/)'
@@ -293,8 +297,11 @@ def leads(store, steam_url, comp_ids=None, budget=None, *, prepared=None):
         items = games.ensure_items(store, [base])
         if (items.get(base) or {}).get('success') != 1:
             raise steam.SteamError('Steam has no store item for app %s' % base)
+        demos = [str(d) for d in ((items.get(base) or {}).get('related_items') or {}).get('demo_appid') or []]
+        target_ids = {str(base)} | set(demos)
     else:
         base, _ids, items = games.resolve_target(store, appid)
+        target_ids = {str(a) for a in _ids}
         use = comps_in_use(store, base, comp_ids)
         if use is None:
             find_comps(store, base, scoring=scoring)
@@ -313,7 +320,8 @@ def leads(store, steam_url, comp_ids=None, budget=None, *, prepared=None):
     units = sum(_list_units(len(waiting[c['appid']]['video_ids'])) if waiting[c['appid']] else config.LIST_UNITS for c in use)
     b = youtube.Budget(budget if budget is not None else units, searches=searches)
     youtube.precheck(store, b, units, searches)
-    target_variants = [norm_title(target_name)]
+    norm_target = norm_title(target_name)
+    target_variants = [norm_target] if norm_target else []
     filtered, done, resumed, proofs_done, error, stopped = 0, [], [], 0, None, None
     stopped_read = stopped_rows = 0
     unread = []
@@ -347,7 +355,13 @@ def leads(store, steam_url, comp_ids=None, budget=None, *, prepared=None):
                 continue
             status, rule, detail, flag = m
             title = ' ' + norm_title(recs[v]['title']) + ' '
-            if status != 'candidate' or (flag and 'developer or publisher' in flag) or any((' ' + t + ' ') in title for t in target_variants):
+            links_v = links.get(v, set())
+            has_comp_link = rule == 'steam link'
+            links_target = bool(links_v & target_ids)
+            target_match = bool(target_variants) and any((' ' + t + ' ') in title for t in target_variants) and (
+                c1.c1_reason(recs[v]['title'], target_name, target_variants, [], len(norm_target.split()) == 1) is None
+            )
+            if status != 'candidate' or (flag and 'developer or publisher' in flag) or links_target or (not has_comp_link and target_match):
                 filtered += 1
                 continue
             rows.append((v, rule))
@@ -360,6 +374,28 @@ def leads(store, steam_url, comp_ids=None, budget=None, *, prepared=None):
         proofs_done += len(rows)
         if w:
             resumed.append(c['appid'])
+    if not error:
+        current_leads = leads_table(store, base, use)['leads']
+        covered_cids = {r['channel_id'] for r in store.coverage(base) if r.get('channel_id')}
+        net_new_cids = [l['channel_url'].rsplit('/', 1)[-1] for l in current_leads if l.get('channel_url')]
+        ordered_cids = [cid for cid in net_new_cids if cid not in covered_cids] + [cid for cid in net_new_cids if cid in covered_cids]
+        ordered_cids = list(dict.fromkeys(cid for cid in ordered_cids if cid))
+        cached_ch = store.channels(ordered_cids)
+        uncached_cids = [
+            cid for cid in ordered_cids
+            if cid not in cached_ch
+            or (_age_days_none_safe(cached_ch[cid].get('fetched_at')) is None)
+            or _age_days_none_safe(cached_ch[cid].get('fetched_at')) > games.STEAM_MAX_AGE_DAYS
+        ][:50]
+        if uncached_cids and (budget is None or b.spent + config.LIST_UNITS <= b.limit):
+            day = youtube.quota_day_start()
+            if store.units_since(day) + config.LIST_UNITS <= config.daily_units():
+                if budget is None:
+                    b.limit = max(b.limit, b.spent + config.LIST_UNITS)
+                try:
+                    youtube.channels(store, b, uncached_cids)
+                except youtube.YouTubeError:
+                    pass
     out = leads_table(store, base, use)
     kept = None
     if error:
@@ -415,14 +451,18 @@ def leads_table(store, base, use=None):
         ch['comps'].add(cname.get(r['comp_appid'], r['comp_appid']))
         ch['proofs'].append({'url': watch_url(r['video_id']), 'title': r['title'], 'published_at': r['published_at'],
                              'comp': cname.get(r['comp_appid'], r['comp_appid']), 'rule': r['rule'],
-                             'matched_on': MATCHED_ON.get(r['rule'], r['rule'])})
+                             'matched_on': MATCHED_ON.get(r['rule'], r['rule']), 'view_count': r.get('view_count')})
         ch['oldest_fetch'] = min(ch['oldest_fetch'], r['fetched_at'])
+    ch_meta = store.channels(list(by))
     out = []
     for cid, ch in by.items():
         ch['proofs'].sort(key=lambda p: p['published_at'], reverse=True)
-        out.append({'creator': ch['creator'], 'channel_url': ch['channel_url'], 'comps_covered': sorted(ch['comps']),
-                    'latest_proof_date': ch['proofs'][0]['published_at'][:10], 'proofs': ch['proofs'][:5],
-                    'status': LEAD_STATUS, 'fetched_at': ch['oldest_fetch']})
+        meta = ch_meta.get(cid) or {}
+        out.append({'creator': ch['creator'], 'handle': meta.get('handle'), 'channel_url': ch['channel_url'],
+                    'subscriber_count': meta.get('subscriber_count'), 'channel_avg_views': meta.get('channel_avg_views'),
+                    'public_contact_url': meta.get('public_contact_url'), 'has_public_email': bool(meta.get('has_public_email')),
+                    'comps_covered': sorted(ch['comps']), 'latest_proof_date': ch['proofs'][0]['published_at'][:10],
+                    'proofs': ch['proofs'][:5], 'status': LEAD_STATUS, 'fetched_at': ch['oldest_fetch']})
     # Most comps covered first, then the most recent proof, then the channel URL (a stable tie-break).
     out.sort(key=lambda x: x['channel_url'])
     out.sort(key=lambda x: x['latest_proof_date'], reverse=True)
@@ -431,12 +471,17 @@ def leads_table(store, base, use=None):
             'comps': [{'appid': c['appid'], 'name': c['name'], 'by': c['by']} for c in use], 'leads': out}
 
 
+def _age_days_none_safe(ts):
+    return games._age_days(ts)
+
+
 # --- CSV export ---------------------------------------------------------------------------------
 
-LEAD_COLUMNS = ['creator', 'channel_url', 'comps_covered', 'proof_count', 'latest_proof_date', 'proof_urls', 'matched_on',
+LEAD_COLUMNS = ['creator', 'handle', 'channel_url', 'subscriber_count', 'channel_avg_views', 'public_contact_url',
+                'has_public_email', 'comps_covered', 'proof_count', 'latest_proof_date', 'proof_urls', 'matched_on',
                 'status', 'fetched_at']
-COVERAGE_COLUMNS = ['video_url', 'title', 'channel', 'channel_url', 'published_at', 'status', 'stage', 'format', 'language',
-                    'matched_on', 'rule', 'detail', 'flag', 'note', 'fetched_at']
+COVERAGE_COLUMNS = ['video_url', 'title', 'channel', 'channel_url', 'published_at', 'view_count', 'status', 'stage',
+                    'format', 'language', 'matched_on', 'rule', 'detail', 'flag', 'note', 'fetched_at']
 EXPORT_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,99}')
 WINDOWS_RESERVED = {'CON', 'PRN', 'AUX', 'NUL'} | {'COM%d' % i for i in range(1, 10)} | {'LPT%d' % i for i in range(1, 10)}
 
@@ -467,13 +512,15 @@ def export_path(store, name):
     return path
 
 
-def export(store, steam_url, kind, path=None, name=None):
+def export(store, steam_url, kind, path=None, name=None, force=False):
     """Writes a CSV. path: any path (the command line). name: a plain file name in the exports folder (MCP)."""
     appid = steam.parse_app_id(steam_url)
-    if name is not None:
-        path = export_path(store, name)
     if kind == 'leads':
-        rows = [{'creator': l['creator'], 'channel_url': l['channel_url'], 'comps_covered': '; '.join(l['comps_covered']),
+        rows = [{'creator': l['creator'], 'handle': l.get('handle') or '', 'channel_url': l['channel_url'],
+                 'subscriber_count': l.get('subscriber_count'), 'channel_avg_views': l.get('channel_avg_views'),
+                 'public_contact_url': l.get('public_contact_url') or '',
+                 'has_public_email': 'yes' if l.get('has_public_email') else 'no',
+                 'comps_covered': '; '.join(l['comps_covered']),
                  'proof_count': len(l['proofs']), 'latest_proof_date': l['latest_proof_date'],
                  'proof_urls': ' '.join(p['url'] for p in l['proofs']),
                  'matched_on': ' | '.join(p['matched_on'] for p in l['proofs']), 'status': l['status'], 'fetched_at': l['fetched_at']}
@@ -484,9 +531,21 @@ def export(store, steam_url, kind, path=None, name=None):
         cols = COVERAGE_COLUMNS
     else:
         raise ValueError('kind must be leads or coverage')
-    os.makedirs(os.path.join(config.home(), 'exports'), exist_ok=True)
-    if not path:
-        path = os.path.join(config.home(), 'exports', '%s-%s.csv' % (kind, appid))
+    if name is not None:
+        path = export_path(store, name)
+        os.makedirs(os.path.join(config.home(), 'exports'), exist_ok=True)
+    elif path:
+        if os.path.lexists(path) and not force:
+            raise ValueError('%s already exists. Pass --force to overwrite it.' % path)
+        parent = os.path.dirname(os.path.abspath(path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+    else:
+        exports_dir = os.path.join(config.home(), 'exports')
+        os.makedirs(exports_dir, exist_ok=True)
+        path = os.path.join(exports_dir, '%s-%s.csv' % (kind, appid))
+        if os.path.lexists(path) and not store.is_export(path) and not force:
+            raise ValueError('%s already exists and was not written by gamecrowds export, so it is left alone.' % path)
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()

@@ -1,15 +1,17 @@
 """Local capture, review and projection shared by the dossier CLI and MCP."""
+import contextlib
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
 import re
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import config, dossier, dossier_sources as sources, dossier_store as store, dossier_transport, idf, youtube
+from . import config, dossier, dossier_sources as sources, dossier_store as store, dossier_transport, idf, names, steam, youtube
 
 
 _APP_ID = re.compile(r"[1-9][0-9]{0,9}")
@@ -231,7 +233,9 @@ def _reserved_request(db, run, send, generation, clock, profile, missing):
         if prior is not None:
             if prior["status"] == "complete" and route == "youtube.search" and prior["checkpoint"] is not None:
                 return json.loads(prior["checkpoint"])
-            if prior["status"] == "complete" and route in ("youtube.videos", "twitch.videos", "igdb.games"):
+            if prior["status"] == "complete" and route in (
+                "youtube.videos", "twitch.videos", "twitch.clips", "twitch.users", "twitch.user_videos", "igdb.games"
+            ):
                 return []
             missing.add(route)
             return None
@@ -241,7 +245,11 @@ def _reserved_request(db, run, send, generation, clock, profile, missing):
         cap = {
             "youtube.search": profile["youtube"].get("searches_at_most", 0),
             "youtube.videos": profile["youtube"].get("read_units_at_most", 0),
-            "twitch.videos": twitch_cap, "twitch.token": 1,
+            "twitch.videos": twitch_cap,
+            "twitch.clips": max(1, twitch_cap),
+            "twitch.users": max(10, twitch_cap * 2),
+            "twitch.user_videos": 20,
+            "twitch.token": 1,
         }.get(route, 1)
         if not store.reserve(db, run, operation, bucket, None, maximum,
                              generation=generation, run_limit=cap, clock=quota_clock):
@@ -326,7 +334,45 @@ def _run_sources(db, run, at):
             categories[row["identity"]] = payload["category"]
     categories = {app: category for app, category in categories.items()
                   if list(categories.values()).count(category) == 1}
-    return apps, categories
+    return saved, apps, categories
+
+
+def _hydrate_steam_titles(apps, location, saved, *, live=False):
+    """Resolve unconfirmed Steam app titles from saved run metadata, cached Store, or keyless GetItems."""
+    target = saved["target"]
+    if saved.get("title") and apps.get(target, "").startswith(_STEAM_APP):
+        clean_target = sources.safe_text(names.query_name(saved["title"]))
+        if clean_target:
+            apps[target] = clean_target
+    missing = [aid for aid, val in apps.items() if val.startswith(_STEAM_APP)]
+    if missing:
+        cache_path = Path(location) / "gamecrowds.sqlite3"
+        try:
+            if store._regular(cache_path, stat.S_ISREG):
+                with contextlib.closing(sqlite3.connect(cache_path.as_uri() + "?mode=ro", uri=True)) as cached_db:
+                    placeholders = ",".join("?" * len(missing))
+                    rows = cached_db.execute(
+                        f"SELECT appid, item FROM steam_items WHERE appid IN ({placeholders})", missing
+                    ).fetchall()
+                for aid, raw_item in rows:
+                    item = json.loads(raw_item)
+                    if isinstance(item, dict) and item.get("success") == 1:
+                        clean = sources.safe_text(names.query_name(item.get("name") or ""))
+                        if clean:
+                            apps[str(aid)] = clean
+        except (OSError, ValueError, sqlite3.Error, store.DossierStoreError):
+            pass
+    missing = [aid for aid, val in apps.items() if val.startswith(_STEAM_APP)]
+    if missing and live:
+        try:
+            fetched = steam.get_items(missing)
+            for aid, item in fetched.items():
+                if isinstance(item, dict) and item.get("success") == 1:
+                    clean = sources.safe_text(names.query_name(item.get("name") or ""))
+                    if clean:
+                        apps[str(aid)] = clean
+        except (steam.SteamError, ValueError, OSError):
+            pass
 
 
 def scan(run, selected, *, home=None, now=None, send=None):
@@ -341,10 +387,17 @@ def scan(run, selected, *, home=None, now=None, send=None):
     with store.connect(location, write=False) as db:
         if db is None:
             raise DossierError("Prepare the local report first.")
-        apps, categories = _run_sources(db, run, at)
+        saved, apps, categories = _run_sources(db, run, at)
     profile = _profile(len(apps), len(categories), selected)
     if not any(record["state"] == "configured_not_validated" for record in profile.values()):
         return {"providers": profile, "discovery_ran": False, "note": "No API calls were made, because none of the chosen providers is ready."}
+    if profile["youtube"]["state"] == "configured_not_validated":
+        _hydrate_steam_titles(
+            apps,
+            location,
+            saved,
+            live=(send is None or "GAMECROWDS_STEAM_BASE" in os.environ),
+        )
     with store.connect(location, write=True) as db:
         store.expire_payloads(db, at)
         before = {row["operation"] for row in store.attempts(db, run)}
@@ -365,7 +418,7 @@ def scan(run, selected, *, home=None, now=None, send=None):
         finally:
             store.release_scan(db, run, generation)
         attempts = store.attempts(db, run)
-        records = store.captures(db, run, at)
+        records = [row for _, row in _versions(store.captures(db, run, at))]
     for name, result in profile.items():
         if result["state"] != "configured_not_validated":
             continue
@@ -466,11 +519,14 @@ def export(run, format_name, path=None, *, as_of=None):
                 stream.write(result.encode("utf-8"))
                 stream.flush()
                 os.fsync(stream.fileno())
-            if idf._regular(final, new=True) is not None:
-                raise DossierError("Choose a new output filename.")
-            os.link(temporary, final)
+            idf.publish_new(
+                temporary,
+                final,
+                exists_error=DossierError("Choose a new output filename."),
+                fallback_error=DossierError("Choose a new output file in an existing local directory that supports hard links."),
+            )
         finally:
-            temporary.unlink()
+            temporary.unlink(missing_ok=True)
     except (OSError, idf.IDFError):
         raise DossierError("Choose a new output file in an existing local directory that supports hard links.") from None
     return None

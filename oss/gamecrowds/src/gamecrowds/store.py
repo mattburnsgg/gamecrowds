@@ -33,7 +33,10 @@ CREATE TABLE IF NOT EXISTS comp_sets (target_appid TEXT PRIMARY KEY, result TEXT
 CREATE TABLE IF NOT EXISTS comp_edits (target_appid TEXT NOT NULL, appid TEXT NOT NULL, action TEXT NOT NULL,
     created_at TEXT NOT NULL, PRIMARY KEY (target_appid, appid));
 CREATE TABLE IF NOT EXISTS videos (video_id TEXT PRIMARY KEY, channel_id TEXT, channel_title TEXT, title TEXT,
-    published_at TEXT, fetched_at TEXT NOT NULL, status TEXT NOT NULL);
+    published_at TEXT, fetched_at TEXT NOT NULL, status TEXT NOT NULL, view_count INTEGER);
+CREATE TABLE IF NOT EXISTS channels (channel_id TEXT PRIMARY KEY, handle TEXT, subscriber_count INTEGER,
+    channel_avg_views INTEGER, public_contact_url TEXT, has_public_email INTEGER NOT NULL DEFAULT 0,
+    fetched_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS coverage (game_appid TEXT NOT NULL, video_id TEXT NOT NULL, rule TEXT NOT NULL,
     detail TEXT, flag TEXT, status TEXT NOT NULL, stage TEXT, format TEXT, language TEXT, note TEXT,
     found_at TEXT NOT NULL, decided_at TEXT, PRIMARY KEY (game_appid, video_id));
@@ -106,6 +109,8 @@ class Store:
         # Round 5 (ruling R-OSS-7): the call log gains a bucket column. Existing rows are kept, with no bucket.
         if 'bucket' not in [r[1] for r in self.db.execute('PRAGMA table_info(api_calls)')]:
             self.db.execute('ALTER TABLE api_calls ADD COLUMN bucket TEXT')
+        if 'view_count' not in [r[1] for r in self.db.execute('PRAGMA table_info(videos)')]:
+            self.db.execute('ALTER TABLE videos ADD COLUMN view_count INTEGER')
         self.db.commit()
 
     def close(self):
@@ -170,16 +175,60 @@ class Store:
         """Saves video records. A video YouTube returned gets its current values. A video it no longer returns keeps
         its last-known title, channel, publish time and fetched_at, and only its status changes; one never seen
         before gets a row with the status alone."""
-        self.db.executemany('INSERT OR REPLACE INTO videos VALUES (:video_id, :channel_id, :channel_title, :title, '
-                            ':published_at, :fetched_at, :status)', [r for r in recs if r['status'] == 'ok'])
-        for r in recs:
+        rows = [{**r, 'view_count': r.get('view_count')} for r in recs]
+        self.db.executemany(
+            'INSERT OR REPLACE INTO videos (video_id, channel_id, channel_title, title, published_at, fetched_at, status, view_count) '
+            'VALUES (:video_id, :channel_id, :channel_title, :title, :published_at, :fetched_at, :status, :view_count)',
+            [r for r in rows if r['status'] == 'ok'],
+        )
+        for r in rows:
             if r['status'] == 'ok':
                 continue
             cur = self.db.execute('UPDATE videos SET status = ? WHERE video_id = ?', (r['status'], r['video_id']))
             if not cur.rowcount:
-                self.db.execute('INSERT INTO videos VALUES (:video_id, :channel_id, :channel_title, :title, :published_at, '
-                                ':fetched_at, :status)', r)
+                self.db.execute(
+                    'INSERT INTO videos (video_id, channel_id, channel_title, title, published_at, fetched_at, status, view_count) '
+                    'VALUES (:video_id, :channel_id, :channel_title, :title, :published_at, :fetched_at, :status, :view_count)',
+                    r,
+                )
         self.db.commit()
+
+    def put_channels(self, recs):
+        """Saves hydrated YouTube channel metadata without storing descriptions or email addresses."""
+        rows = [
+            (
+                r['channel_id'], r.get('handle'), r.get('subscriber_count'),
+                r.get('channel_avg_views'), r.get('public_contact_url'),
+                int(bool(r.get('has_public_email'))), r['fetched_at'],
+            )
+            for r in recs
+        ]
+        self.db.executemany(
+            'INSERT OR REPLACE INTO channels (channel_id, handle, subscriber_count, channel_avg_views, '
+            'public_contact_url, has_public_email, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            rows,
+        )
+        self.db.commit()
+
+    def channels(self, channel_ids=None):
+        if channel_ids is None:
+            rows = self.db.execute('SELECT * FROM channels').fetchall()
+        else:
+            ids = [str(c) for c in dict.fromkeys(channel_ids) if c]
+            if not ids:
+                return {}
+            rows = []
+            for i in range(0, len(ids), 500):
+                chunk = ids[i:i + 500]
+                rows += self.db.execute(
+                    'SELECT * FROM channels WHERE channel_id IN (%s)' % ','.join('?' * len(chunk)), chunk
+                ).fetchall()
+        out = {}
+        for r in rows:
+            d = dict(r)
+            d['has_public_email'] = bool(d.get('has_public_email'))
+            out[d['channel_id']] = d
+        return out
 
     def video(self, vid):
         r = self.db.execute('SELECT * FROM videos WHERE video_id = ?', (vid,)).fetchone()
@@ -217,7 +266,7 @@ class Store:
         return cur.rowcount
 
     def coverage(self, game, statuses=None):
-        q = ('SELECT c.*, v.title, v.channel_id, v.channel_title, v.published_at, v.fetched_at, v.status AS video_status '
+        q = ('SELECT c.*, v.title, v.channel_id, v.channel_title, v.published_at, v.fetched_at, v.status AS video_status, v.view_count '
              'FROM coverage c LEFT JOIN videos v ON v.video_id = c.video_id WHERE c.game_appid = ?')
         args = [str(game)]
         if statuses:
@@ -244,7 +293,7 @@ class Store:
 
     def lead_rows(self, target):
         q = ('SELECT l.comp_appid, l.video_id, l.rule, v.title, v.channel_id, v.channel_title, v.published_at, v.fetched_at, '
-             'v.status AS video_status FROM lead_rows l LEFT JOIN videos v ON v.video_id = l.video_id WHERE l.target_appid = ? '
+             'v.status AS video_status, v.view_count FROM lead_rows l LEFT JOIN videos v ON v.video_id = l.video_id WHERE l.target_appid = ? '
              'ORDER BY v.channel_id, v.published_at DESC')
         return [dict(r) for r in self.db.execute(q, (str(target),))]
 

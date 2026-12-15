@@ -13,7 +13,8 @@ GENERIC = {
     'Adventure', 'Action', 'Casual', 'Early Access', 'Free to Play', 'Controller',
     'Colorful', 'Beautiful', 'Cinematic', 'Realistic', 'Stylized', '2D', '3D',
     'Dark', 'Multiplayer', 'Funny', 'Family Friendly', 'Exploration',
-    'First-Person', 'Third Person',
+    'First-Person', 'Third Person', 'Simulation', 'Strategy', 'RPG',
+    'Co-op', 'Open World', 'Full controller support',
 }
 
 

@@ -92,7 +92,22 @@ def video(vid, title, channel_id, channel_title, published, description=''):
         'localized': {'title': title, 'description': description}}}
 
 
+def channel(cid, title, handle, subs, total_views, video_count, description=''):
+    """One channels.list item (part=snippet,statistics)."""
+    return {
+        'kind': 'youtube#channel',
+        'id': cid,
+        'snippet': {'title': title, 'customUrl': handle, 'description': description},
+        'statistics': {'subscriberCount': str(subs), 'viewCount': str(total_views), 'videoCount': str(video_count)},
+    }
+
+
 C = {k: 'UCtest' + k for k in ('aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg')}
+CHANNELS = {
+    C['aaaa']: channel(C['aaaa'], 'Night Owl Plays', '@NightOwlPlays', 42000, 1200000, 100, 'Business: nightowl@example.com'),
+    C['bbbb']: channel(C['bbbb'], 'Grim Gamer', '@GrimGamer', 15000, 450000, 50, 'Links: https://linktr.ee/grimgamer'),
+    C['eeee']: channel(C['eeee'], 'Mixed Bag', '@MixedBag', 8500, 120000, 40, 'Press: https://mixedbag.example/press'),
+}
 VIDEOS = {v['id']: v for v in [
     # Searches for "Lantern Hollow" (the tracker).
     video('vidLH00001', 'Scariest game this year?!', C['aaaa'], 'Night Owl Plays', '2026-10-05T18:00:00Z',

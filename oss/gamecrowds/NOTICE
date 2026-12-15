@@ -17,3 +17,14 @@ The AGPL grant above does not cover them.
 The terminal screenshot docs/assets/cli-version-status.png shows
 Microsoft Windows Terminal. See THIRD-PARTY-NOTICES.md for its MIT
 License notice.
+
+Brand and Trademark Notice (AGPLv3 Section 7(e))
+
+Under Section 7(e) of the GNU Affero General Public License version 3, the
+AGPL-3.0-or-later code license does not grant permission to use the
+GameCrowds name, the Glim mascot name or artwork, or any GameCrowds brand
+logos or wordmarks. Those marks and brand assets are reserved separately
+by Matt Burns. You may use them only to refer accurately to the unmodified
+upstream project or as otherwise permitted by law, and modified forks must
+remove or replace them so downstream users are not misled about origin or
+endorsement.

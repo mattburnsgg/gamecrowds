@@ -6,11 +6,19 @@ This folder builds `gamecrowds-<version>.mcpb`, a Claude Desktop extension that 
 
 From `oss/gamecrowds`:
 
-```sh
-python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb
-```
+- Windows (PowerShell or Command Prompt):
 
-Give `--out` a path that doesn't exist yet. The builder never overwrites a file. It uses only the Python standard library. It writes the archive the same way every time, checks the manifest against the MCPB manifest v0.3 rules, starts the bundled server once and confirms that its 17 tools match the manifest. To check a bundle you already have, run `python tools/build_mcpb.py --check PATH`.
+  ```powershell
+  py tools/build_mcpb.py --out C:\path\to\gamecrowds-0.1.0.mcpb
+  ```
+
+- macOS or Linux (use `python3` if `python` isn't mapped):
+
+  ```sh
+  python3 tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb
+  ```
+
+Give `--out` a path that doesn't exist yet. The builder never overwrites a file. It uses only the Python standard library. It writes the archive the same way every time, checks the manifest against the MCPB manifest v0.3 rules, starts the bundled server once and confirms that its 17 tools match the manifest. To check a bundle you already have, run `python tools/build_mcpb.py --check PATH` (or `python3` on macOS and Linux).
 
 ## Install
 
@@ -33,4 +41,4 @@ You confirm coverage, edit comps and review the creators and videos in your repo
 
 ## License
 
-GameCrowds is licensed under `AGPL-3.0-or-later`. The bundle includes the [license](../../LICENSE) and [copyright notice](../../NOTICE).
+GameCrowds is licensed under `AGPL-3.0-or-later`. The bundle includes the [license](../../LICENSE) and [copyright notice](../../NOTICE) (the GameCrowds name, Glim mascot and brand logos are reserved separately under AGPLv3 Section 7(e)).

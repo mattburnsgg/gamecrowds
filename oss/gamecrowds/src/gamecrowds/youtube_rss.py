@@ -30,13 +30,12 @@ class YouTubeRSSError(ValueError):
     pass
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _urlopen(req, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+    return config.http_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 def _expat_prescan(text):
@@ -87,16 +86,22 @@ def channel_feed(channel_id, limit=15):
             'channel_id must start with UC and contain 22 to 32 alphanumeric, dash or underscore characters')
     limit = max(1, min(int(limit), 25))
     base = config.youtube_rss_base()
+    standin = base != config.YOUTUBE_RSS_BASE_DEFAULT
     if '?' in base:
         url = base + '&channel_id=' + channel_id
     else:
         url = base + '?channel_id=' + channel_id
-    try:
+
+    def _send():
         with _urlopen(urllib.request.Request(url), timeout=30) as r:
             raw = r.read(MAX_RESPONSE_BYTES + 1)
             remaining = getattr(r, 'length', None)
             if len(raw) <= MAX_RESPONSE_BYTES and type(remaining) is int and remaining > 0:
                 raise http.client.IncompleteRead(raw, remaining)
+            return raw
+
+    try:
+        raw = config.read_with_retries(_send, standin=standin)
     except urllib.error.HTTPError as e:
         raise YouTubeRSSError('YouTube RSS returned HTTP %d for channel %s' % (e.code, channel_id))
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, RecursionError) as e:

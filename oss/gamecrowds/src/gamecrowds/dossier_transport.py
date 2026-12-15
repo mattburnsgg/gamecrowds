@@ -3,7 +3,9 @@ import http.client
 import json
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import Request
+
+from . import config
 
 
 MAX_RESPONSE = 1_048_576
@@ -14,6 +16,9 @@ ROUTES = {
     "youtube.videos": ("GET", "https://www.googleapis.com/youtube/v3/videos"),
     "twitch.token": ("POST", "https://id.twitch.tv/oauth2/token"),
     "twitch.videos": ("GET", "https://api.twitch.tv/helix/videos"),
+    "twitch.user_videos": ("GET", "https://api.twitch.tv/helix/videos"),
+    "twitch.clips": ("GET", "https://api.twitch.tv/helix/clips"),
+    "twitch.users": ("GET", "https://api.twitch.tv/helix/users"),
     "igdb.sources": ("POST", "https://api.igdb.com/v4/external_game_sources"),
     "igdb.external": ("POST", "https://api.igdb.com/v4/external_games"),
     "igdb.games": ("POST", "https://api.igdb.com/v4/games"),
@@ -24,13 +29,12 @@ class SourceError(ValueError):
     """A provider request did not yield a safe complete response."""
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _send(request, timeout):
-    opener = build_opener(ProxyHandler({}), _NoRedirect())
+    opener = config.http_opener(_NoRedirect)
     with opener.open(request, timeout=timeout) as response:
         return response.read(MAX_RESPONSE + 1)
 
@@ -52,7 +56,7 @@ def request(route, *, query=None, headers=None, form=None, text=None, send=None)
     method, base = ROUTES[route]
     if (form is not None and text is not None) or (method == "GET" and (form is not None or text is not None)):
         raise SourceError("Unsupported dossier request shape.")
-    url = base + ("?" + urlencode(query) if query else "")
+    url = base + ("?" + urlencode(query, doseq=True) if query else "")
     data = None
     fields = {"Accept": "application/json", **(headers or {})}
     if form is not None:
@@ -69,6 +73,7 @@ def request(route, *, query=None, headers=None, form=None, text=None, send=None)
             raise ValueError()
         return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_constant)
     except HTTPError as error:
+        config.close_http_error(error)
         if 300 <= error.code < 400:
             raise SourceError("Dossier provider redirected the request.") from None
         if error.code == 429:

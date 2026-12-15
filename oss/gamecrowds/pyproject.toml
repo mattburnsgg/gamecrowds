@@ -14,6 +14,7 @@ license-files = ["LICENSE", "NOTICE"]
 keywords = ["steam", "indie-games", "game-marketing", "mcp", "youtube", "creators"]
 dependencies = []
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3",
     "Environment :: Console",
     "Topic :: Games/Entertainment",

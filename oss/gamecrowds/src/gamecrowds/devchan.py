@@ -14,8 +14,61 @@ entertainment, interactive, official, inc, llc, ltd and team removed from develo
      that makes up at least half of the channel's mapped uploads (an official game channel).
 """
 import re
+import unicodedata
 
 SUFFIX = re.compile(r'\b(?:studios?|games?|entertainment|interactive|official|inc|llc|ltd|team|co)\b', re.I)
+
+PLATFORM_CHANNEL_NAMES = frozenset({
+    'playstation', 'playstationaccess', 'playstationeurope', 'playstationasia', 'playstationjapan', 'playstationuk',
+    'nintendo', 'nintendoofamerica', 'nintendouk', 'nintendoeurope', 'nintendoofeurope', 'nintendoaustralia',
+    'nintendoanz', 'nintendoswitch', 'nintendojp', 'xbox', 'xboxuk', 'xboxwire', 'idatxbox',
+    'steam', 'steamworks', 'epicgames', 'epicgamesstore',
+})
+_STUDIO_SUFFIX_JOINED = re.compile(r'(?:gamestudios?|games|studios?|entertainment|interactive|publishing|official|inc|ltd|llc|gmbh)$')
+
+
+def normalize_entity(s):
+    """NFKD-folded, lowercase alphanumeric identifier for platform/studio matching."""
+    folded = ''.join(ch for ch in unicodedata.normalize('NFKD', s or '') if not unicodedata.combining(ch))
+    return re.sub(r'[^\w]|_', '', folded.lower())
+
+
+def is_platform_channel(channel_title, handle=''):
+    """True when channel_title or @handle matches a known console or storefront channel."""
+    for candidate in (channel_title, (handle or '').lstrip('@')):
+        norm = normalize_entity(candidate)
+        if norm and norm in PLATFORM_CHANNEL_NAMES:
+            return True
+    return False
+
+
+def is_official_game_channel(channel_title, game_titles=(), studio_names=(), handle=''):
+    """True when a channel is a platform storefront, developer studio, or official game channel."""
+    if is_platform_channel(channel_title, handle):
+        return True
+    for candidate in (channel_title, (handle or '').lstrip('@')):
+        norm_chan = normalize_entity(candidate)
+        if len(norm_chan) < 3:
+            continue
+        chan_core = _STUDIO_SUFFIX_JOINED.sub('', norm_chan)
+        if len(chan_core) < 4:
+            chan_core = norm_chan
+        for studio in studio_names:
+            norm_studio = normalize_entity(studio)
+            if len(norm_studio) < 3:
+                continue
+            studio_core = _STUDIO_SUFFIX_JOINED.sub('', norm_studio)
+            if len(studio_core) < 4:
+                studio_core = norm_studio
+            if norm_chan == norm_studio or chan_core == studio_core:
+                return True
+        for title in game_titles:
+            norm_title = normalize_entity(title)
+            if len(norm_title) < 3:
+                continue
+            if norm_chan in (norm_title, norm_title + 'official', norm_title + 'game'):
+                return True
+    return False
 
 
 def squash(s, strip_suffix=False):
@@ -26,6 +79,8 @@ def squash(s, strip_suffix=False):
 
 
 def flag(channel_title, handle, games, all_devpub=()):
+    if is_platform_channel(channel_title, handle):
+        return 'P official platform channel "%s"' % (channel_title or handle)
     names = {x for x in (squash(channel_title), squash((handle or '').lstrip('@'))) if x}
     names_s = names | {x for x in (squash(channel_title, True), squash((handle or '').lstrip('@'), True)) if x}
     for dp, gname in sorted(all_devpub):

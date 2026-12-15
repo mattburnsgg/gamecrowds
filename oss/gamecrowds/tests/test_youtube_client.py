@@ -1,5 +1,6 @@
 """The YouTube client against the stand-in: descriptions never stored, Steam links read in memory, the call
 log holds no key, page token or returned value, and the budget and quota guards stop before a call."""
+import contextlib
 import os
 import re
 import sqlite3
@@ -24,7 +25,7 @@ class Client(helpers.StandinCase):
         self.assertEqual(links['vidLH00001'], {'9100001'})
         self.assertEqual(links['vidLH00004'], {'9100002'})
         self.assertEqual(recs['vidLH00008']['status'], 'not returned (deleted or private)')
-        self.assertEqual(set(recs['vidLH00001']), {'video_id', 'channel_id', 'channel_title', 'title', 'published_at', 'fetched_at', 'status'})
+        self.assertEqual(set(recs['vidLH00001']), {'video_id', 'channel_id', 'channel_title', 'title', 'published_at', 'fetched_at', 'status', 'view_count'})
         self.store.close()
         data = helpers.all_bytes(self.home)
         self.assertNotIn(b'Wishlist it', data)          # description text
@@ -108,7 +109,8 @@ class Client(helpers.StandinCase):
         self.assertEqual(youtube.quota_day_start(t), '2026-12-05T08:00:00Z')
 
     def test_store_has_no_description_column(self):
-        cols = [r[1] for r in sqlite3.connect(self.store.path).execute('PRAGMA table_info(videos)')]
+        with contextlib.closing(sqlite3.connect(self.store.path)) as conn:
+            cols = [r[1] for r in conn.execute('PRAGMA table_info(videos)')]
         self.assertNotIn('description', cols)
 
     def test_search_sends_gaming_category(self):

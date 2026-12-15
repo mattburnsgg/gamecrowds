@@ -138,7 +138,16 @@ class ClaudeDesktopManifest(unittest.TestCase):
         self.assertFalse([name for name in env if 'TWITCH' in name or 'DOSSIER' in name])
         self.assertFalse([url for url in self.manifest['privacy_policies'] if 'twitch' in url])
         self.assertEqual(DESKTOP_MAIN['OPTIONAL_SETTINGS'], ('GAMECROWDS_YOUTUBE_API_KEY',))
-        self.assertEqual(DESKTOP_MAIN['DISABLED_SETTINGS'], ('GAMECROWDS_ENABLE_DOSSIER_LIVE',))
+        self.assertEqual(
+            DESKTOP_MAIN['DISABLED_SETTINGS'],
+            (
+                'GAMECROWDS_ENABLE_DOSSIER_LIVE',
+                'GAMECROWDS_ENABLE_PAID_LIVE',
+                'DATAFORSEO_API_KEY',
+                'DATAFORSEO_LOGIN',
+                'DATAFORSEO_PASSWORD',
+            ),
+        )
 
     def test_launcher_removes_the_live_dossier_switch_before_serving(self):
         # A Windows user-level GAMECROWDS_ENABLE_DOSSIER_LIVE=1 must not turn on live scans inside Claude Desktop.

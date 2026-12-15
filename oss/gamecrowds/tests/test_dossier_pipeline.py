@@ -398,9 +398,9 @@ class ManualDossier(unittest.TestCase):
         self.assertEqual(repeated["providers"]["twitch"]["state"], "bounded_read_complete")
         self.assertEqual(unfinished["providers"]["twitch"]["state"], "partial_or_failed")
         self.assertEqual(len(traffic), count)
-        self.assertEqual(count, 10)  # four searches, one video read, one OAuth, one Twitch page, three IGDB reads
+        self.assertEqual(count, 13)  # four YT searches, one YT read, one OAuth, Twitch VODs/clips/users/archive, three IGDB reads
         self.assertEqual([row["path"] for row in traffic].count("/oauth/oauth2/token"), 1)
-        self.assertEqual([row["path"] for row in traffic].count("/twitch/helix/videos"), 1)
+        self.assertEqual([row["path"] for row in traffic].count("/twitch/helix/videos"), 2)
         self.assertTrue(all(result["candidates"] == 1 for result in reply["providers"].values()))
         self.assertTrue(all(row["bearer"] for row in traffic if row["path"].startswith(("/twitch/", "/igdb/"))))
         self.assertTrue(all(row["youtube_key"] for row in traffic if row["path"].startswith("/youtube/")))
@@ -740,12 +740,14 @@ class ManualDossier(unittest.TestCase):
                 self.assertEqual(first["providers"]["twitch"]["state"], "bounded_read_complete")
                 self.assertEqual([row["app_ids"] for row in service.dedupe(run, home=self.home, now=self.stop)
                                   ["observations_for_review"] if row["kind"] == "twitch_video"], [["321"]])
-                self.assertEqual([row["path"] for row in traffic], ["/oauth/oauth2/token", "/twitch/helix/videos"])
+                self.assertEqual([row["path"] for row in traffic],
+                                 ["/oauth/oauth2/token", "/twitch/helix/videos", "/twitch/helix/clips",
+                                  "/twitch/helix/users", "/twitch/helix/videos"])
 
                 replay = service.scan(run, ["twitch"], home=self.home, now=self.stop, send=send)
                 self.assertFalse(replay["discovery_ran"])
                 self.assertEqual(replay["providers"]["twitch"]["state"], "bounded_read_complete")
-                self.assertEqual(len(traffic), 2)
+                self.assertEqual(len(traffic), 5)
 
                 service.review(run, cat_321, decision="rejected", home=self.home, now=later)
                 cat_123 = service.capture_manual(run, "twitch_category", cat_url, app_id="123", category="99",
@@ -754,7 +756,7 @@ class ManualDossier(unittest.TestCase):
                 changed = service.scan(run, ["twitch"], home=self.home, now=later, send=send)
                 self.assertFalse(changed["discovery_ran"])
                 self.assertEqual(changed["providers"]["twitch"]["state"], "partial_or_failed")
-                self.assertEqual(len(traffic), 2)
+                self.assertEqual(len(traffic), 5)
 
             with self.subTest("changed mapping with fresh auth executes new request and hydrates new app"):
                 traffic.clear()
@@ -773,7 +775,8 @@ class ManualDossier(unittest.TestCase):
                                             categories_limit=1, token=dossier_world.TOKEN)
                     finally:
                         dossier_store.release_scan(db, run_fresh, claim)
-                self.assertEqual([row["path"] for row in traffic], ["/twitch/helix/videos"])
+                self.assertEqual([row["path"] for row in traffic],
+                                 ["/twitch/helix/videos", "/twitch/helix/clips", "/twitch/helix/users", "/twitch/helix/videos"])
                 self.assertEqual([row["app_ids"] for row in service.dedupe(run_fresh, home=self.home, now=self.stop)
                                   ["observations_for_review"] if row["kind"] == "twitch_video"], [["321"]])
 
@@ -785,7 +788,9 @@ class ManualDossier(unittest.TestCase):
                 self.assertTrue(refetched["discovery_ran"])
                 self.assertEqual(refetched["providers"]["twitch"]["state"], "bounded_read_complete")
                 self.assertEqual([row["path"] for row in traffic],
-                                 ["/twitch/helix/videos", "/oauth/oauth2/token", "/twitch/helix/videos"])
+                                 ["/twitch/helix/videos", "/twitch/helix/clips", "/twitch/helix/users", "/twitch/helix/videos",
+                                  "/oauth/oauth2/token", "/twitch/helix/videos", "/twitch/helix/clips",
+                                  "/twitch/helix/users", "/twitch/helix/videos"])
                 observed = [row for row in service.dedupe(run_fresh, home=self.home, now=later)
                             ["observations_for_review"] if row["kind"] == "twitch_video"]
                 self.assertEqual([row["app_ids"] for row in observed], [["123"]])
@@ -829,7 +834,9 @@ class ManualDossier(unittest.TestCase):
                     capped = service.scan(run_capped, ["twitch"], home=self.home, now=later, send=send)
                 self.assertFalse(capped["discovery_ran"])
                 self.assertEqual(capped["providers"]["twitch"]["state"], "partial_or_failed")
-                self.assertEqual([row["path"] for row in traffic], ["/twitch/helix/videos", "/oauth/oauth2/token"])
+                self.assertEqual([row["path"] for row in traffic],
+                                 ["/twitch/helix/videos", "/twitch/helix/clips", "/twitch/helix/users",
+                                  "/twitch/helix/videos", "/oauth/oauth2/token"])
 
             with self.subTest("pending twitch reservation never resends on unchanged mapping"):
                 traffic.clear()

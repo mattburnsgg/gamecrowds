@@ -7,6 +7,7 @@ import http.client
 import json
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,21 +18,20 @@ from .steam import EMAIL
 MAX_RESPONSE_BYTES = 1024 * 1024
 _last = [0.0]
 _PACE = 0.5
-_HANDLE = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
-_RKEY = re.compile(r'^[A-Za-z0-9._~-]{1,64}$')
+_HANDLE = re.compile(r'^(?!.*\.\.)[A-Za-z0-9._-]{1,253}$')
+_RKEY = re.compile(r'^(?!.*\.\.)[A-Za-z0-9._~-]{1,64}$')
 
 
 class BlueskyError(ValueError):
     pass
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _urlopen(req, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+    return config.http_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 def _safe_int(value, default=0):
@@ -39,6 +39,14 @@ def _safe_int(value, default=0):
         return int(value or default)
     except (TypeError, ValueError, OverflowError):
         return default
+
+
+def _strip_controls(text, *, collapse_space=False):
+    cleaned = ''.join(
+        ' ' if collapse_space and ch in '\t\n\r' else '' if unicodedata.category(ch).startswith('C') else ch
+        for ch in str(text or '')
+    )
+    return ' '.join(cleaned.split()) if collapse_space else cleaned
 
 
 def search_posts(query, limit=15):
@@ -54,13 +62,18 @@ def search_posts(query, limit=15):
             time.sleep(gap)
     params = urllib.parse.urlencode({'q': query, 'limit': limit})
     url = base + 'xrpc/app.bsky.feed.searchPosts?' + params
-    try:
+
+    def _send():
         with _urlopen(urllib.request.Request(url), timeout=30) as r:
-            _last[0] = time.time()
             raw = r.read(MAX_RESPONSE_BYTES + 1)
             remaining = getattr(r, 'length', None)
             if len(raw) <= MAX_RESPONSE_BYTES and type(remaining) is int and remaining > 0:
                 raise http.client.IncompleteRead(raw, remaining)
+            return raw
+
+    try:
+        raw = config.read_with_retries(_send, standin=standin)
+        _last[0] = time.time()
     except urllib.error.HTTPError as e:
         _last[0] = time.time()
         raise BlueskyError('Bluesky search returned HTTP %d' % e.code)
@@ -83,25 +96,25 @@ def search_posts(query, limit=15):
         if not isinstance(feed_item, dict):
             continue
         raw_uri = feed_item.get('uri')
-        uri = raw_uri if isinstance(raw_uri, str) else ''
+        uri = _strip_controls(raw_uri) if isinstance(raw_uri, str) else ''
         author = feed_item.get('author')
         if not isinstance(author, dict):
             author = {}
         # Build bsky.app URL from uri (at://did:plc:xxx/app.bsky.feed.post/rkey)
         raw_handle = author.get('handle')
-        handle = raw_handle if isinstance(raw_handle, str) else ''
+        handle = _strip_controls(raw_handle) if isinstance(raw_handle, str) else ''
         rkey = uri.rsplit('/', 1)[-1] if '/' in uri else ''
-        if handle and rkey and _HANDLE.fullmatch(handle) and _RKEY.fullmatch(rkey):
+        if handle and rkey and '..' not in handle and '..' not in rkey and _HANDLE.fullmatch(handle) and _RKEY.fullmatch(rkey):
             bsky_url = 'https://bsky.app/profile/%s/post/%s' % (handle, rkey)
         else:
             bsky_url = ''
         record = feed_item.get('record')
         if not isinstance(record, dict):
             record = {}
-        raw_text = str(record.get('text') or '')[:500]
+        raw_text = _strip_controls(record.get('text') or '', collapse_space=True)[:500]
         clean_text = EMAIL.sub('[email removed]', raw_text)[:400]
-        created_at = str(record.get('createdAt') or '')[:64]
-        display_name = EMAIL.sub('[email removed]', str(author.get('displayName') or handle or '')[:200])
+        created_at = _strip_controls(record.get('createdAt') or '')[:64]
+        display_name = EMAIL.sub('[email removed]', _strip_controls(author.get('displayName') or handle or '', collapse_space=True)[:200])
         posts.append({
             'uri': uri,
             'url': bsky_url,

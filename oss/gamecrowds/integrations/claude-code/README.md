@@ -52,4 +52,4 @@ claude plugin validate ./oss/gamecrowds/integrations/claude-code
 
 ## License
 
-GameCrowds is licensed under `AGPL-3.0-or-later`. See the [license](../../LICENSE).
+GameCrowds' CLI and MCP code is licensed under `AGPL-3.0-or-later`. See the [license](../../LICENSE) and the [copyright and trademark notice](../../NOTICE) (the GameCrowds name, Glim mascot and brand logos are reserved separately under AGPLv3 Section 7(e)).

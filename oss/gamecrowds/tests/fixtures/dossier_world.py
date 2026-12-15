@@ -28,9 +28,18 @@ def respond(path, query):
     if path == "/oauth/oauth2/token":
         return {"access_token": TOKEN, "expires_in": 3600, "token_type": "bearer"}
     if path == "/twitch/helix/videos":
+        if "user_id" in query:
+            uid = query["user_id"][0]
+            return {"data": [{"id": "789", "user_id": uid, "view_count": 400},
+                             {"id": "790", "user_id": uid, "view_count": 600}]}
         return {"data": [{"id": "789", "user_id": "987", "user_login": "fixturepresenter", "user_name": "Test vod presenter",
                           "title": "Fixture comp", "created_at": "2026-12-04T12:00:00Z"}],
                 "pagination": {"cursor": "must-not-follow"}}
+    if path == "/twitch/helix/clips":
+        return {"data": []}
+    if path == "/twitch/helix/users":
+        return {"data": [{"id": "987", "login": "fixturepresenter", "display_name": "Test vod presenter",
+                          "description": "Contact: streamer@example.invalid"}]}
     if path == "/igdb/v4/external_game_sources":
         return [{"id": 17, "name": "Steam"}]
     if path == "/igdb/v4/external_games":

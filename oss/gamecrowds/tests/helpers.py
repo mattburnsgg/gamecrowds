@@ -76,10 +76,13 @@ class StandinCase(unittest.TestCase):
         os.environ['GAMECROWDS_YOUTUBE_API_KEY'] = world.DUMMY_KEY
         os.environ['GAMECROWDS_IDF_PATH'] = sample_idf(self.home)
         self.srv.requests.clear()
+        self.srv.youtube_keys.clear()
         self.srv.fail.clear()
         self.srv.fail_videos.clear()
         self.srv.cut_videos.clear()
         self.srv.videos_calls = 0
+        self.srv.video_batches.clear()
+        self.srv.fail_video_503_counts.clear()
         from gamecrowds.store import Store
         self.store = Store()
 

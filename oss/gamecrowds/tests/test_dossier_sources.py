@@ -90,6 +90,12 @@ class ProviderScans(unittest.TestCase):
             calls.append((route, kwargs))
             if route == "twitch.token":
                 return parse({"access_token": "token", "token_type": "bearer"})[0]
+            if route == "twitch.clips":
+                return parse({"data": []})[0]
+            if route == "twitch.users":
+                return parse({"data": [{"id": "159", "login": "illustrative", "description": ""}]})[0]
+            if route == "twitch.user_videos":
+                return parse({"data": [{"id": "314", "user_id": "159", "view_count": 250}]})[0]
             capture = {
                 "id": "314", "user_id": "159", "user_name": "Illustrative",
                 "created_at": "2026-12-05T19:00:00Z", "title": "Invented test",
@@ -100,7 +106,8 @@ class ProviderScans(unittest.TestCase):
 
         records = dossier_sources.twitch_scan({"123": "45"}, "id", "secret", call, "2026-12-06T12:00:00Z")
         self.assertEqual(len(records), 1)
-        self.assertEqual([name for name, _ in calls], ["twitch.token", "twitch.videos"])
+        self.assertEqual([name for name, _ in calls],
+                         ["twitch.token", "twitch.videos", "twitch.clips", "twitch.users", "twitch.user_videos"])
         self.assertEqual(calls[1][1]["query"]["first"], 20)
 
     def test_twitch_settlement_scope_binds_sorted_reviewed_app_ids(self):
@@ -110,6 +117,12 @@ class ProviderScans(unittest.TestCase):
 
         def call(route, operation, parse, **kwargs):
             calls.append((route, operation, kwargs))
+            if route == "twitch.clips":
+                return parse({"data": []})[0]
+            if route == "twitch.users":
+                return parse({"data": [{"id": "159", "login": "illustrative", "description": ""}]})[0]
+            if route == "twitch.user_videos":
+                return parse({"data": [{"id": "314", "user_id": "159", "view_count": 100}]})[0]
             capture = {
                 "id": "314", "user_id": "159", "user_name": "Illustrative",
                 "created_at": "2026-12-05T19:00:00Z", "title": "Invented test",
@@ -122,11 +135,12 @@ class ProviderScans(unittest.TestCase):
                                              "2026-12-06T12:00:00Z", token="tok")
         third = dossier_sources.twitch_scan({"123": "99", "321": "99"}, "id", "secret", call,
                                             "2026-12-06T12:00:00Z", token="tok")
-        self.assertEqual(len(calls), 3)
-        self.assertEqual(calls[0][2]["reviewed_app_ids"], ["321"])
-        self.assertEqual(calls[1][2]["reviewed_app_ids"], ["123", "321"])
-        self.assertEqual(calls[2][2]["reviewed_app_ids"], ["123", "321"])
-        self.assertEqual(set(calls[0][2]["query"]), {"game_id", "first", "period", "sort"})
+        vid_calls = [c for c in calls if c[0] == "twitch.videos"]
+        self.assertEqual(len(vid_calls), 3)
+        self.assertEqual(vid_calls[0][2]["reviewed_app_ids"], ["321"])
+        self.assertEqual(vid_calls[1][2]["reviewed_app_ids"], ["123", "321"])
+        self.assertEqual(vid_calls[2][2]["reviewed_app_ids"], ["123", "321"])
+        self.assertEqual(set(vid_calls[0][2]["query"]), {"game_id", "first", "period", "sort"})
         self.assertEqual(first[0]["payload"]["app_ids"], ["321"])
         self.assertEqual(second[0]["payload"]["app_ids"], ["123", "321"])
         self.assertEqual(third[0]["payload"]["app_ids"], ["123", "321"])

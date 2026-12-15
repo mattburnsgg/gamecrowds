@@ -85,7 +85,7 @@ class LeadsAndExport(helpers.StandinCase):
         self.assertEqual(r['label'], 'leads')
         self.assertEqual(r['note'], service.LEADS_NOTE)
         self.assertIn('BENCHMARK.md', r['note'])
-        self.assertEqual((r['searches_spent'], r['units_spent']), (6, 3))   # six searches; videos.list only where a search returned ids
+        self.assertEqual((r['searches_spent'], r['units_spent']), (6, 4))   # six searches; videos.list where a search returned ids + 1 channels.list hydration
         by = {l['creator']: l for l in r['leads']}
         self.assertEqual(list(by), ['Night Owl Plays', 'Grim Gamer', 'Mixed Bag'])   # most comps first, then newest proof
         self.assertEqual(by['Night Owl Plays']['comps_covered'], ['Cellar Door', 'The Quiet Ward'])
@@ -96,7 +96,7 @@ class LeadsAndExport(helpers.StandinCase):
     def test_leads_with_given_comps(self):
         r = service.leads(self.store, URL, comp_ids=['9200010'])
         self.assertEqual([l['creator'] for l in r['leads']], ['Mixed Bag'])
-        self.assertEqual((r['searches_spent'], r['units_spent']), (1, 1))
+        self.assertEqual((r['searches_spent'], r['units_spent']), (1, 2))
 
     def test_export_leads_csv(self):
         service.leads(self.store, URL, comp_ids=['9200001', '9200002'])

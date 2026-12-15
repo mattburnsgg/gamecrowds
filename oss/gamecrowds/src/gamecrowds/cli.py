@@ -131,6 +131,7 @@ def build_parser():
     s.add_argument('steam_url', metavar='GAME_OR_RUN', help='Steam URL or app ID for leads and coverage, run ID for a local report')
     s.add_argument('kind', choices=['leads', 'coverage', 'dossier'])
     s.add_argument('--out', help='where to save the file. Leads and coverage CSVs go to the exports folder by default. A local report prints to the terminal unless you set a path')
+    s.add_argument('--force', action='store_true', help='overwrite an existing output file when using --out')
     s.add_argument('--format', choices=['json', 'csv', 'markdown'])
     s.add_argument('--as-of', help='report view time as YYYY-MM-DDTHH:MM:SSZ, current permissions still apply')
 
@@ -307,6 +308,9 @@ def main(argv=None):
     if (args.cmd in ('doctor', 'scan', 'dedupe', 'capture-dossier', 'review-dossier', 'suppress-dossier',
                     'purge-expired', 'vet-community')
             or args.cmd == 'export' and args.kind == 'dossier'):
+        if args.cmd == 'export' and args.force:
+            print('gamecrowds: --force applies only to leads and coverage exports.', file=sys.stderr)
+            return 1
         return _dossier_command(args)
     if args.cmd == 'export' and (args.format or args.as_of):
         print('gamecrowds: --format and --as-of apply only to local report exports.', file=sys.stderr)
@@ -407,7 +411,7 @@ def main(argv=None):
                         print('%s' % item['title'])
                         print('    %s' % item['url'])
         except (steam.SteamError, bluesky.BlueskyError, youtube_rss.YouTubeRSSError,
-                dataforseo.DataForSEOError) as e:
+                dataforseo.DataForSEOError, ValueError) as e:
             print('gamecrowds: %s' % e, file=sys.stderr)
             return 1
         except (OSError, sqlite3.Error) as e:
@@ -505,7 +509,7 @@ def main(argv=None):
                 print('gamecrowds: ' + service.stopped_message(r), file=sys.stderr)
                 return 1
         elif args.cmd == 'export':
-            r = service.export(store, args.steam_url, args.kind, args.out)
+            r = service.export(store, args.steam_url, args.kind, args.out, force=args.force)
             _print_json(r) if args.json else print('Wrote %d rows to %s\n%s' % (r['rows'], r['path'], r['note']))
         elif args.cmd == 'refresh':
             r = service.refresh(store, args.budget)

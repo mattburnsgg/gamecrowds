@@ -71,7 +71,9 @@ class Handler(BaseHTTPRequestHandler):
                                                      'reviews': revs, 'cursor': 'AoJ'}})
             return self._send(404, {'error': 'unknown steam path'})
         if p.startswith('/youtube/v3/'):
-            if q.get('key') != world.DUMMY_KEY:
+            api_key = self.headers.get('X-Goog-Api-Key')
+            self.server.youtube_keys.append(api_key)
+            if 'key' in q or api_key != world.DUMMY_KEY:
                 return self._send(400, {'error': {'code': 400, 'message': 'API key not valid.', 'errors': [{'reason': 'badRequest'}]}})
             ep = p[len('/youtube/v3/'):]
             if ep == 'search':
@@ -87,11 +89,25 @@ class Handler(BaseHTTPRequestHandler):
                     body['nextPageToken'] = world.PAGE_TOKEN + str(n + 1)
                 return self._send(200, body)
             if ep == 'videos':
-                self.server.videos_calls += 1
-                if self.server.videos_calls in self.server.fail_videos:   # failure injection: the n-th videos.list call
-                    return self._send(503, {'error': {'code': 503, 'message': 'Backend Error', 'errors': [{'reason': 'backendError'}]}})
-                ids = q.get('id', '').split(',')
-                if self.server.videos_calls in self.server.cut_videos:    # a 200 whose body stops short of its length
+                id_key = q.get('id', '')
+                if self.server.videos_calls == 0:
+                    self.server.video_batches.clear()
+                    self.server.fail_video_503_counts.clear()
+                if not self.server.fail_videos:
+                    self.server.videos_calls += 1
+                    batch_num = self.server.videos_calls
+                else:
+                    if id_key not in self.server.video_batches:
+                        self.server.videos_calls += 1
+                        self.server.video_batches[id_key] = self.server.videos_calls
+                    batch_num = self.server.video_batches[id_key]
+                if batch_num in self.server.fail_videos:
+                    cnt = self.server.fail_video_503_counts.get(batch_num, 0) + 1
+                    self.server.fail_video_503_counts[batch_num] = cnt
+                    if cnt <= 3:
+                        return self._send(503, {'error': {'code': 503, 'message': 'Backend Error', 'errors': [{'reason': 'backendError'}]}})
+                ids = id_key.split(',')
+                if batch_num in self.server.cut_videos:    # a 200 whose body stops short of its length
                     body = json.dumps({'kind': 'youtube#videoListResponse', 'items': [world.VIDEOS[v] for v in ids if v in world.VIDEOS]}).encode('utf-8')
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -101,6 +117,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.close_connection = True
                     return
                 return self._send(200, {'kind': 'youtube#videoListResponse', 'items': [world.VIDEOS[v] for v in ids if v in world.VIDEOS]})
+            if ep == 'channels':
+                ids = [x for x in q.get('id', '').split(',') if x]
+                items = [world.CHANNELS[c] for c in ids if c in world.CHANNELS]
+                return self._send(200, {'kind': 'youtube#channelListResponse', 'items': items})
             return self._send(404, {'error': {'code': 404, 'message': 'unknown endpoint'}})
         return self._send(404, {'error': 'unknown host path'})
 
@@ -108,12 +128,15 @@ class Handler(BaseHTTPRequestHandler):
 def start():
     srv = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     srv.requests = []
+    srv.youtube_keys = []
     srv.fail = set()     # (search query, page number) pairs that answer HTTP 503
     # videos.list calls that answer HTTP 503, by call number (1 = the first videos.list call since videos_calls was
     # last set to 0). One tracker run reads its ids 50 at a time, so for one run the call number is the batch number.
     srv.fail_videos = set()
     srv.cut_videos = set()   # videos.list calls, by the same number, whose 200 response is cut off half-way
     srv.videos_calls = 0
+    srv.video_batches = {}
+    srv.fail_video_503_counts = {}
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 

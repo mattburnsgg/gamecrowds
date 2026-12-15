@@ -14,6 +14,7 @@ import json
 import random
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,13 +37,12 @@ class SteamError(Exception):
     pass
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _urlopen(req, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+    return config.http_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 def parse_app_id(text):
@@ -84,6 +84,7 @@ def _get(path, params):
                 return result
         except urllib.error.HTTPError as e:
             _last[0] = time.time()
+            config.close_http_error(e)
             if (e.code == 429 or e.code >= 500) and attempt < len(BACKOFF):
                 time.sleep(0 if standin else BACKOFF[attempt] + random.uniform(0, 0.5))
                 continue
@@ -155,7 +156,33 @@ def search_suggestions(term, max_results=50):
 
 
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
-_VALID_NEWS_URL = re.compile(r'^https?://')
+_VALID_NEWS_URL = re.compile(r'^https?://[^/\s@<>\\\x00-\x1f\x7f-\x9f]+(?:/[^\s\x00-\x1f\x7f-\x9f<>\\]*)?$')
+
+
+def _strip_controls(text, *, collapse_space=False):
+    value = ''.join(
+        ' ' if collapse_space and ch in '\t\n\r' else '' if unicodedata.category(ch).startswith('C') else ch
+        for ch in str(text or '')
+    )
+    return ' '.join(value.split()) if collapse_space else value
+
+
+def _valid_news_url(url):
+    if not isinstance(url, str) or not url or len(url) > 2048:
+        return False
+    if not _VALID_NEWS_URL.fullmatch(url):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ('http', 'https')
+        and bool(parts.hostname)
+        and parts.username is None
+        and parts.password is None
+        and '@' not in parts.netloc
+    )
 
 
 def _safe_date(epoch):
@@ -181,21 +208,24 @@ def app_news(appid, count=10):
         if not isinstance(n, dict):
             continue
         url = n.get('url')
-        if not isinstance(url, str) or not _VALID_NEWS_URL.match(url):
+        if not _valid_news_url(url):
             continue
         date_epoch = n.get('date') or 0
         date_str = _safe_date(date_epoch)
-        raw_contents = str(n.get('contents') or '')
+        raw_contents = _strip_controls(n.get('contents') or '', collapse_space=True)
         # Strip HTML tags and scrub emails
         clean = re.sub(r'<[^>]+>', ' ', raw_contents)
         clean = ' '.join(clean.split())
         clean = EMAIL.sub('[email removed]', clean)[:300]
+        clean_title = EMAIL.sub('[email removed]', _strip_controls(n.get('title') or '', collapse_space=True))[:300]
+        clean_author = EMAIL.sub('[email removed]', _strip_controls(n.get('author') or '', collapse_space=True))[:200]
+        clean_feed = _strip_controls(n.get('feedlabel') or '', collapse_space=True)[:200]
         items.append({
             'gid': str(n.get('gid') or ''),
-            'title': EMAIL.sub('[email removed]', str(n.get('title') or '')[:300]),
+            'title': clean_title,
             'url': url,
-            'author': EMAIL.sub('[email removed]', str(n.get('author') or '')[:200]),
-            'feedlabel': str(n.get('feedlabel') or '')[:200],
+            'author': clean_author,
+            'feedlabel': clean_feed,
             'date': date_str,
             'contents': clean,
         })

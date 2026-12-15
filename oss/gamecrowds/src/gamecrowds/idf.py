@@ -1,4 +1,5 @@
 """Read local scoring weights or compile them from a developer's own corpus."""
+import errno
 import json
 import math
 import os
@@ -197,6 +198,30 @@ def _frequencies(source):
     return len(docs), counts
 
 
+_LINK_FALLBACK_ERRNOS = frozenset(
+    code for code in (
+        errno.EXDEV, errno.EPERM, getattr(errno, 'ENOTSUP', None), getattr(errno, 'EOPNOTSUPP', None)
+    )
+    if code is not None
+)
+
+
+def publish_new(temp, target, *, exists_error, fallback_error):
+    """Publish temp to non-existing target via hard link, falling back to atomic os.replace on ExFAT/cross-device."""
+    if _regular(target, new=True) is not None:
+        raise exists_error
+    try:
+        os.link(temp, target)
+    except FileExistsError:
+        raise exists_error from None
+    except OSError as exc:
+        if exc.errno not in _LINK_FALLBACK_ERRNOS and getattr(exc, 'winerror', None) not in (1, 50):
+            raise fallback_error from None
+        if _regular(target, new=True) is not None:
+            raise exists_error from None
+        os.replace(temp, target)
+
+
 def build_idf(corpus, output):
     """Compile once, then publish the generated TSV without replacing an existing name."""
     try:
@@ -217,16 +242,14 @@ def build_idf(corpus, output):
                 stream.write(COLUMNS + '\n')
                 for tag, df in sorted(counts.items()):
                     stream.write(f'{tag}\ttag-{tag}\t{df}\t{math.log(n / df):.6f}\n')
-            if _regular(target, new=True) is not None:
-                raise IDFError('The output file already exists.')
-            try:
-                os.link(temp, target)
-            except FileExistsError:
-                raise IDFError('The output file already exists.') from None
-            except OSError:
-                raise IDFError('Could not publish the output. Choose a local directory that supports hard links.') from None
+            publish_new(
+                temp,
+                target,
+                exists_error=IDFError('The output file already exists.'),
+                fallback_error=IDFError('Could not publish the output. Choose a local directory that supports hard links.'),
+            )
         finally:
-            temp.unlink()
+            temp.unlink(missing_ok=True)
     except OSError:
         raise IDFError('Couldn\'t read your games file or write the tag weight file.') from None
     return n, len(counts)

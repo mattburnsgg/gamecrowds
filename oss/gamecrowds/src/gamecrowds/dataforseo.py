@@ -30,13 +30,12 @@ class DataForSEOError(ValueError):
     """A safe operation or response error for a terminal or AI client."""
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _urlopen(req, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+    return config.http_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 def decode_json(raw):
@@ -87,16 +86,19 @@ def link_and_domain(value, secrets):
     if not isinstance(value, str) or not value or len(value) > 2048:
         return None
     decoded = unquote(value)
+    folded = decoded.casefold()
+    raw_folded = value.casefold()
     if (controls(decoded) or any(char.isspace() or char in "\\<>" for char in value)
-            or any(secret in decoded or secret in value for secret in secrets)):
+            or any(secret and (secret.casefold() in folded or secret.casefold() in raw_folded) for secret in secrets)):
         return None
     try:
         parts = urlsplit(value)
         if parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None:
             return None
         domain = parts.hostname.encode("idna").decode("ascii")
+        domain_folded = domain.casefold()
         if (parts.port == 0 or not domain or any(char in "%<>\"'" for char in domain)
-                or any(secret in domain for secret in secrets)):
+                or any(secret and secret.casefold() in domain_folded for secret in secrets)):
             return None
     except (UnicodeError, ValueError):
         return None
@@ -118,13 +120,22 @@ def title_text(info, domain, secrets):
     return value[:300] or domain
 
 
+_ISO_PUBLISHED = re.compile(
+    r"^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.[0-9]{1,9})?\s?(Z|[+-][0-9]{2}:[0-9]{2})$"
+)
+
+
 def published_at(value):
     if not isinstance(value, str) or len(value) > 64:
         return None
+    match = _ISO_PUBLISHED.fullmatch(value.strip())
+    if not match:
+        return None
+    date_part, time_part, tz = match.groups()
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(f"{date_part}T{time_part}" + ("+00:00" if tz == "Z" else tz))
         if parsed.tzinfo is not None:
-            return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except (ValueError, OverflowError):
         pass
     return None
@@ -214,21 +225,67 @@ def is_relevant_youtube_video(video_title, game_title):
     title_norm = norm(video_title)
     game_norm = norm(game_title)
 
-    # Block unrelated franchise names
+    if not game_norm:
+        return False
+
+    # Block unrelated franchise names using whole-word boundaries
     for franchise in _BLOCKED_FRANCHISES:
-        if franchise in title_norm and franchise not in game_norm:
+        pat = r'\b' + re.escape(franchise) + r'\b'
+        if re.search(pat, title_norm) and not re.search(pat, game_norm):
             return False
 
-    # Require game title presence
-    if game_norm in title_norm:
+    # Require whole-word game title presence
+    if re.search(r'\b' + re.escape(game_norm) + r'\b', title_norm):
         return True
 
     game_words = game_norm.split()
     sig_words = [w for w in game_words if len(w) >= 3]
-    if len(sig_words) >= 2 and all(w in title_norm for w in sig_words):
+    if len(sig_words) >= 2 and all(re.search(r'\b' + re.escape(w) + r'\b', title_norm) for w in sig_words):
         return True
 
     return False
+
+
+def _active_secrets():
+    """Collect active DataForSEO credential strings in memory for output scrubbing."""
+    secrets = []
+    for var in ('DATAFORSEO_API_KEY', 'DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD'):
+        val = os.environ.get(var, '').strip()
+        if val:
+            secrets.append(val)
+    auth = config.dataforseo_auth_header()
+    if auth:
+        secrets.append(auth)
+        token = auth.removeprefix('Basic ').strip()
+        if token:
+            secrets.append(token)
+    return tuple(dict.fromkeys(secrets))
+
+
+def _scrub_field(raw, secrets=(), limit=None):
+    """Strip C0/C1 control characters, active secrets, and email addresses from a text field."""
+    value = str(raw or '')
+    for secret in secrets:
+        if secret:
+            if len(secret) >= 4:
+                value = re.sub(re.escape(secret), '[removed]', value, flags=re.IGNORECASE)
+            else:
+                value = value.replace(secret, '[removed]')
+    value = ''.join(
+        ' ' if char in '\t\n\r' else '' if unicodedata.category(char).startswith('C') else char
+        for char in value
+    )
+    value = ' '.join(value.split())
+    value = EMAIL.sub('[email removed]', value)
+    for secret in secrets:
+        if secret:
+            if len(secret) >= 4:
+                value = re.sub(re.escape(secret), '[removed]', value, flags=re.IGNORECASE)
+            else:
+                value = value.replace(secret, '[removed]')
+    if any(secret and ((len(secret) >= 4 and secret.casefold() in value.casefold()) or (len(secret) < 4 and secret in value)) for secret in secrets):
+        return ''
+    return value[:limit] if limit is not None else value
 
 
 def _post_tier1(path, payload_list, *, allowed=False):
@@ -245,19 +302,25 @@ def _post_tier1(path, payload_list, *, allowed=False):
         raise DataForSEOError(
             'DataForSEO credentials are not set. '
             'Set DATAFORSEO_API_KEY or DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD.')
-    url = config.dataforseo_base() + path
+    base = config.dataforseo_base()
+    standin = base != config.DATAFORSEO_BASE_DEFAULT
+    url = base + path
     body = json.dumps(payload_list, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(
         url, data=body,
         headers={'Authorization': auth, 'Content-Type': 'application/json'},
         method='POST',
     )
-    try:
+    def _send():
         with _urlopen(req, timeout=30) as r:
             raw = r.read(_MAX_POST_BYTES + 1)
             remaining = getattr(r, 'length', None)
             if len(raw) <= _MAX_POST_BYTES and type(remaining) is int and remaining > 0:
                 raise http.client.IncompleteRead(raw, remaining)
+            return raw
+
+    try:
+        raw = config.read_with_retries(_send, standin=standin)
     except urllib.error.HTTPError as e:
         raise DataForSEOError('DataForSEO %s returned HTTP %d' % (path, e.code))
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, RecursionError) as e:
@@ -312,6 +375,7 @@ def search_volume(keywords, *, location_code=2840, language_code='en', allowed=F
                 'language_code': str(language_code)}]
     result = _post_tier1('v3/keywords_data/google_ads/search_volume/live', payload, allowed=allowed)
     _check_tier1_envelope(result)
+    secrets = _active_secrets()
     items = []
     for task in (result.get('tasks') or []):
         if not isinstance(task, dict):
@@ -326,7 +390,7 @@ def search_volume(keywords, *, location_code=2840, language_code='en', allowed=F
             for item in res_items:
                 if not isinstance(item, dict):
                     continue
-                keyword = str(item.get('keyword') or '')
+                keyword = _scrub_field(item.get('keyword') or '', secrets, 300)
                 monthly = item.get('monthly_searches') or []
                 peak = None
                 if isinstance(monthly, list) and monthly:
@@ -339,7 +403,7 @@ def search_volume(keywords, *, location_code=2840, language_code='en', allowed=F
                     'monthly_searches': _safe_int(item.get('search_volume')),
                     'peak_month': ('%04d-%02d' % (_safe_int(peak.get('year')), _safe_int(peak.get('month')))) if isinstance(peak, dict) else None,
                     'peak_volume': _safe_int(peak.get('search_volume')) if isinstance(peak, dict) else 0,
-                    'competition': str(item.get('competition_level') or ''),
+                    'competition': _scrub_field(item.get('competition_level') or '', secrets, 64),
                 })
     cost_usd = _safe_cost(result.get('cost'))
     return {'mode': 'live', 'endpoint': 'google_ads_search_volume', 'cost_usd': cost_usd, 'items': items}
@@ -360,6 +424,7 @@ def youtube_serp(query, *, game_title=None, limit=10, location_code=2840, langua
     # NOTE: 'depth' is intentionally omitted for YouTube SERP (DataForSEO returns 40501 otherwise)
     result = _post_tier1('v3/serp/youtube/organic/live/advanced', payload, allowed=allowed)
     _check_tier1_envelope(result)
+    secrets = _active_secrets()
     videos = []
     for task in (result.get('tasks') or []):
         if not isinstance(task, dict):
@@ -374,17 +439,16 @@ def youtube_serp(query, *, game_title=None, limit=10, location_code=2840, langua
             for item in res_items:
                 if not isinstance(item, dict) or item.get('type') != 'video':
                     continue
-                title = EMAIL.sub('[email removed]', str(item.get('title') or '')[:300])
+                title = _scrub_field(item.get('title') or '', secrets, 300)
                 if game_title and not is_relevant_youtube_video(title, game_title):
                     continue
                 url_raw = str(item.get('url') or '')
-                validated = link_and_domain(url_raw, ())
+                validated = link_and_domain(url_raw, secrets)
                 if not validated:
                     continue
                 url = validated[0]
-                # Scrub emails from description
-                desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
-                channel = EMAIL.sub('[email removed]', str(item.get('channel') or '')[:200])
+                desc = _scrub_field(item.get('description') or '', secrets, 400)
+                channel = _scrub_field(item.get('channel') or '', secrets, 200)
                 videos.append({
                     'title': title,
                     'url': url,
@@ -416,6 +480,7 @@ def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code=
                 'language_code': str(language_code), 'depth': depth}]
     result = _post_tier1('v3/serp/google/organic/live/advanced', payload, allowed=allowed)
     _check_tier1_envelope(result)
+    secrets = _active_secrets()
     results = []
     for task in (result.get('tasks') or []):
         if not isinstance(task, dict):
@@ -433,12 +498,12 @@ def google_serp(query, *, limit=10, depth=10, location_code=2840, language_code=
                 url_raw = str(item.get('url') or '')
                 if _GOOGLE_REDIRECT.match(url_raw):
                     continue
-                validated = link_and_domain(url_raw, ())
+                validated = link_and_domain(url_raw, secrets)
                 if not validated:
                     continue
                 url, domain = validated
-                title = EMAIL.sub('[email removed]', str(item.get('title') or '')[:300])
-                desc = EMAIL.sub('[email removed]', str(item.get('description') or '')[:500])
+                title = _scrub_field(item.get('title') or '', secrets, 300)
+                desc = _scrub_field(item.get('description') or '', secrets, 400)
                 results.append({
                     'title': title,
                     'url': url,

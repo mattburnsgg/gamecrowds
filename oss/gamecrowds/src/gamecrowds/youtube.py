@@ -33,13 +33,12 @@ STEAM_LINK = re.compile(r'(?:store\.steampowered\.com/(?:agecheck/)?app|steamcom
 _TRADEMARK = re.compile(r'[\u2122\u00ae\u00a9]')
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _NoRedirect(config.NoRedirect):
+    pass
 
 
 def _urlopen(req, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+    return config.http_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 class YouTubeError(Exception):
@@ -177,24 +176,32 @@ def _call(store, budget, endpoint, params, units, page=None):
                                % (_units(used), config.daily_units(), day, _units(units)))
         budget.take(units)
     # At most 4 calls a second against YouTube itself; no pacing against a local stand-in.
-    gap = (MIN_GAP if config.youtube_base() == config.YOUTUBE_BASE_DEFAULT else 0) - (time.time() - _last[0])
+    base = config.youtube_base()
+    standin = base != config.YOUTUBE_BASE_DEFAULT
+    gap = (0 if standin else MIN_GAP) - (time.time() - _last[0])
     if gap > 0:
         time.sleep(gap)
     logged = {x: v for x, v in params.items() if x != 'pageToken'}
     if params.get('pageToken'):
         logged['page'] = page if page is not None else 'next'
-    url = config.youtube_base() + endpoint + '?' + urllib.parse.urlencode(dict(params, key=k))
-    try:
-        with _urlopen(urllib.request.Request(url, headers={'User-Agent': 'gamecrowds-open/0.1'}), timeout=60) as r:
+    url = base + endpoint + '?' + urllib.parse.urlencode(params)
+    headers = {'User-Agent': 'gamecrowds-open/0.1', 'X-Goog-Api-Key': k}
+
+    def _send():
+        with _urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
             raw = r.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError('response exceeded size limit')
             remaining = getattr(r, 'length', None)
             if type(remaining) is int and remaining > 0:
                 raise http.client.IncompleteRead(raw, remaining)
-            data = json.loads(raw.decode('utf-8'))
-            if not isinstance(data, dict):
+            parsed = json.loads(raw.decode('utf-8'))
+            if not isinstance(parsed, dict):
                 raise ValueError('unexpected response type')
+            return parsed
+
+    try:
+        data = config.read_with_retries(_send, standin=standin)
         res, msg = 'ok', None
     except urllib.error.HTTPError as e:
         data, res = None, 'HTTP %dxx' % (e.code // 100)
@@ -206,7 +213,7 @@ def _call(store, budget, endpoint, params, units, page=None):
         msg = 'YouTube %s: network error (%s)' % (endpoint, type(getattr(e, 'reason', None) or e).__name__)
     _last[0] = time.time()
     store.log_call(endpoint, urllib.parse.urlencode(logged), cost, res, bucket)
-    del k, url
+    del headers, k, url
     if data is None:
         raise YouTubeError(msg)
     return data
@@ -246,9 +253,71 @@ def search(store, budget, q, pages=1, order='date', published_after=None, keep=N
     return ids
 
 
+_CHANNEL_HANDLE = re.compile(r'^@[A-Za-z0-9._-]{1,64}$')
+_CONTACT_HOSTS = frozenset({'linktr.ee', 'beacons.ai', 'solo.to', 'bio.link', 'forms.gle', 'carrd.co'})
+_CONTACT_PATH = re.compile(r'/(?:contact|press|business|submit|submissions|inquiries|booking)(?:[/?#]|$)', re.I)
+_HTTPS_URL = re.compile(r'\bhttps://[^\s<>"{}|\\^`\[\]]{4,220}', re.I)
+
+
+def _safe_non_neg_int(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        parsed = int(value)
+        return parsed if parsed >= 0 else None
+    return None
+
+
+def _sanitize_handle(raw):
+    if not isinstance(raw, str):
+        return None
+    val = raw.strip()
+    if not val:
+        return None
+    if not val.startswith('@'):
+        val = '@' + val
+    if '..' in val or not _CHANNEL_HANDLE.fullmatch(val) or EMAIL.search(val):
+        return None
+    return val
+
+
+def extract_public_contact(handle, raw_description):
+    """Extract an approved public contact URL from channel description or fall back to channel /about."""
+    if isinstance(raw_description, str) and raw_description:
+        for match in _HTTPS_URL.finditer(raw_description[:8192]):
+            candidate = match.group(0).rstrip('),.:!?')
+            if not candidate or 'mailto:' in candidate.lower() or EMAIL.search(candidate) or '@' in candidate.split('://', 1)[-1].split('/', 1)[0]:
+                continue
+            try:
+                parts = urllib.parse.urlsplit(candidate)
+            except ValueError:
+                continue
+            if parts.scheme != 'https' or not parts.hostname or parts.username is not None or parts.password is not None or parts.port is not None:
+                continue
+            host = parts.hostname.lower()
+            is_hub = host in _CONTACT_HOSTS or host.endswith('.carrd.co')
+            if not is_hub and not _CONTACT_PATH.search(parts.path):
+                continue
+            if parts.path in ('', '/') or '..' in parts.path or '@' in parts.path:
+                continue
+            clean = 'https://%s%s' % (host, parts.path)
+            if not EMAIL.search(clean):
+                return clean
+    if handle and '..' not in handle and _CHANNEL_HANDLE.fullmatch(handle):
+        return 'https://www.youtube.com/%s/about' % handle
+    return None
+
+
+def _has_public_email(raw_description):
+    """Return True iff the description openly lists an email address. The address is never returned or stored."""
+    return isinstance(raw_description, str) and bool(EMAIL.search(raw_description[:8192]))
+
+
 def videos(store, budget, ids):
-    """videos.list (part=snippet) for the ids, 50 a call. Returns ({id: record}, {id: set of linked Steam
-    app ids}). Records hold title, channel id and name, publish time, fetched_at and status; ids the API did
+    """videos.list (part=snippet,statistics) for the ids, 50 a call. Returns ({id: record}, {id: set of linked Steam
+    app ids}). Records hold title, channel id and name, publish time, view_count, fetched_at and status; ids the API did
     not return get status 'not returned (deleted or private)'. Writes each batch's records to the store as soon as
     it arrives. When a batch fails, raises PartialVideos with every batch that finished."""
     recs, links = {}, {}
@@ -257,7 +326,7 @@ def videos(store, budget, ids):
     for i in range(0, len(ids), 50):
         chunk = ids[i:i + 50]
         try:
-            data = _call(store, budget, 'videos', {'part': 'snippet', 'id': ','.join(chunk), 'maxResults': 50}, config.LIST_UNITS)
+            data = _call(store, budget, 'videos', {'part': 'snippet,statistics', 'id': ','.join(chunk), 'maxResults': 50}, config.LIST_UNITS)
         except YouTubeError as e:
             raise PartialVideos('videos.list batch %d of %d failed: %s' % (i // 50 + 1, batches, e), recs, links, ids[i:]) from e
         ts = now()
@@ -284,14 +353,69 @@ def videos(store, budget, ids):
                 sn = it.get('snippet')
                 if not isinstance(sn, dict):
                     sn = {}
+                stats = it.get('statistics')
+                if not isinstance(stats, dict):
+                    stats = {}
                 # Titles and channel names are free text too: email-shaped strings are masked before storing.
                 recs[v] = {'video_id': v, 'channel_id': str(sn.get('channelId') or ''),
                            'channel_title': _TRADEMARK.sub('', EMAIL.sub('[email removed]', str(sn.get('channelTitle') or ''))),
                            'title': _TRADEMARK.sub('', EMAIL.sub('[email removed]', str(sn.get('title') or ''))),
-                           'published_at': str(sn.get('publishedAt') or ''), 'fetched_at': ts, 'status': 'ok'}
+                           'published_at': str(sn.get('publishedAt') or ''), 'fetched_at': ts, 'status': 'ok',
+                           'view_count': _safe_non_neg_int(stats.get('viewCount'))}
             else:
                 recs[v] = {'video_id': v, 'channel_id': '', 'channel_title': '', 'title': '', 'published_at': '',
-                           'fetched_at': ts, 'status': 'not returned (deleted or private)'}
+                           'fetched_at': ts, 'status': 'not returned (deleted or private)', 'view_count': None}
                 links[v] = set()
         store.put_videos([recs[v] for v in chunk])
     return recs, links
+
+
+def channels(store, budget, channel_ids):
+    """channels.list (part=snippet,statistics) for up to 50 channels a call. Extracts handle, subscriber_count,
+    channel_avg_views, public_contact_url and boolean has_public_email, discarding raw descriptions in memory."""
+    out = {}
+    ids = list(dict.fromkeys(c for c in channel_ids if isinstance(c, str) and c))
+    for i in range(0, len(ids), 50):
+        chunk = ids[i:i + 50]
+        data = _call(store, budget, 'channels', {'part': 'snippet,statistics', 'id': ','.join(chunk), 'maxResults': 50}, config.LIST_UNITS)
+        ts = now()
+        got = {}
+        items = data.get('items')
+        if isinstance(items, list):
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                cid = it.get('id')
+                if not isinstance(cid, str) or not cid:
+                    continue
+                sn = it.get('snippet')
+                if not isinstance(sn, dict):
+                    sn = {}
+                desc = sn.get('description')
+                handle = _sanitize_handle(sn.get('customUrl'))
+                public_contact_url = extract_public_contact(handle, desc)
+                has_email = _has_public_email(desc)
+                del desc
+                cleaned = strip_desc(it)
+                stats = cleaned.get('statistics')
+                if not isinstance(stats, dict):
+                    stats = {}
+                hidden = stats.get('hiddenSubscriberCount') is True
+                subs = None if hidden else _safe_non_neg_int(stats.get('subscriberCount'))
+                total_views = _safe_non_neg_int(stats.get('viewCount'))
+                video_count = _safe_non_neg_int(stats.get('videoCount'))
+                avg_views = round(total_views / video_count) if (total_views is not None and video_count is not None and video_count > 0) else None
+                got[cid] = {
+                    'channel_id': cid,
+                    'handle': handle,
+                    'subscriber_count': subs,
+                    'channel_avg_views': avg_views,
+                    'public_contact_url': public_contact_url,
+                    'has_public_email': has_email,
+                    'fetched_at': ts,
+                }
+        del data
+        if got:
+            store.put_channels(list(got.values()))
+            out.update(got)
+    return out

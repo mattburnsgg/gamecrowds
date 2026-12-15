@@ -11,7 +11,7 @@
   <img alt="Python 3.10 or later" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-2ea44f">
   <img alt="MCP tools: 17" src="https://img.shields.io/badge/MCP%20tools-17-1b7f4c">
-  <img alt="Offline tests: 373" src="https://img.shields.io/badge/offline%20tests-373-1b7f4c">
+  <img alt="Offline tests: 399" src="https://img.shields.io/badge/offline%20tests-399-1b7f4c">
 </p>
 
 <p align="center">
@@ -29,13 +29,13 @@ GameCrowds helps indie game developers across genres find the creators most like
 Before installing anything, check a live game report: [Hozy on gamecrowds.com](https://gamecrowds.com/game/hozy/) (every creator card links straight to the real YouTube or Twitch coverage behind the match).
 
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/web-game-dossier.png" alt="gamecrowds.com game report page showing game header, Quick Facts with real search demand data, and creator coverage cards" width="760">
+  <img src="oss/gamecrowds/docs/assets/web-game-dossier.png" alt="gamecrowds.com Hozy game report page showing creator coverage cards with direct YouTube video links, subscriber counts, views and filter controls" width="760">
 </p>
 
-At [gamecrowds.com](https://gamecrowds.com), you can browse example game reports and free browser tools with no install, with a waitlist for hosted live lookups. The open-source CLI and MCP server below run locally on your own keys:
+At [gamecrowds.com/try/](https://gamecrowds.com/try/), you can run free live lookups right in your browser (up to 3 new games a day) or browse 12 example game reports with no install. The site also includes [free browser tools](https://gamecrowds.com/tools/), the [Indie Steam Creator Outreach Kit](https://gamecrowds.com/playbook/), [Docs](https://gamecrowds.com/docs/), an [open-source overview](https://gamecrowds.com/open-source/), and [GameCrowds Pro (Early Access)](https://gamecrowds.com/waitlist/) for saved reports and weekly alerts. The open-source CLI and MCP server below run locally on your own keys:
 
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com game lookup page: search bar and featured indie games grid on a dark background" width="760">
+  <img src="oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com Try GameCrowds page showing Glim with a telescope, the Steam link search bar and featured example game reports" width="760">
 </p>
 
 GameCrowds aims for a short list you can trust and check yourself, so it favors accuracy over volume. In the latest horror benchmark ([BENCHMARK.md](oss/gamecrowds/BENCHMARK.md), test 4, v6), all 35 top picks were rated relevant, none of the 66 video links pointed to the wrong game, and the game nobody had covered got no false matches. That same run found 5 of the 136 creators known to have covered the test games, and the benchmark page explains why it missed the rest.
@@ -46,12 +46,13 @@ You need Python 3.10 or later, Git and [pipx](https://pipx.pypa.io/stable/instal
 
 ```sh
 git clone https://github.com/mattburnsgg/gamecrowds.git
-pipx install ./gamecrowds/oss/gamecrowds
+cd gamecrowds
+pipx install ./oss/gamecrowds
 gamecrowds doctor
 gamecrowds comps https://store.steampowered.com/app/1145350/
 ```
 
-Replace `1145350` with any Steam app ID or store link from a similar game.
+Replace `1145350` with any Steam app ID or store link from a similar game. Using `pipx` avoids system Python package restrictions (PEP 668), and on macOS or Linux you can run `python3` (or `py` on Windows) anywhere these docs show `python`.
 
 `doctor` checks your setup and makes zero API calls. `comps` needs no key at all. Here is `comps` against the offline test fixture (`Lantern Hollow`, an invented horror game):
 
@@ -90,7 +91,7 @@ Add a YouTube key and run `gamecrowds leads 1145350` for the creators who covere
 <details>
 <summary>Verified staged source install</summary>
 
-The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](oss/gamecrowds/tools/release.py), including the shared report schema and test fixtures in `shared/dossier/v1/`, so run it from the repository root.
+The quickstart installs straight from the folder. The staged install below is the one the release check verifies. It copies only the files on the [release allowlist](oss/gamecrowds/tools/release.py), including the shared report schema and test fixtures kept outside `oss/gamecrowds` in `shared/dossier/v1/`, so run it from the repository root.
 
 1. Install `pipx` and restart your terminal:
 
@@ -144,7 +145,7 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Stays on your computer.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
 - **Made for AI tools.** A native MCP server with 17 tools, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
-- **Tested offline.** 373 tests run against a local stand-in for Steam and YouTube, with no network access.
+- **Tested offline.** 399 tests run offline against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
@@ -161,7 +162,7 @@ Benchmark behavior and misses are documented in [benchmark results](oss/gamecrow
 Ask your AI tool for comps, creator leads or a game report in plain words, and it calls GameCrowds for you. Start the MCP server with `gamecrowds mcp` and connect it using one of the setups below. Your AI tool handles the conversation, so GameCrowds needs no LLM API key of its own.
 
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local report workflow, and optional paid DataForSEO" width="820">
+  <img src="oss/gamecrowds/docs/assets/mcp-dossier-preview.webp" alt="The 17 GameCrowds MCP tools grouped by tier: setup checks, comps and coverage, free keyless feeds, local game report, and optional paid DataForSEO" width="820">
 </p>
 
 The 17 tools:
@@ -190,12 +191,12 @@ claude mcp add gamecrowds --scope user -e GAMECROWDS_YOUTUBE_API_KEY=your-key --
 ```
 
 <p align="center">
-  <img src="oss/gamecrowds/docs/assets/setup-claude-code.webp" alt="Claude Code setup card: run claude mcp add gamecrowds with your YouTube key, check it with claude mcp list, then ask for quota_status" width="720">
+  <img src="oss/gamecrowds/docs/assets/setup-claude-code.webp" alt="Claude Code setup card: run claude mcp add gamecrowds --scope user -- gamecrowds mcp, check it with claude mcp list, then ask for quota_status" width="720">
 </p>
 
 ### Claude Desktop extension
 
-The extension in [`integrations/claude-desktop`](oss/gamecrowds/integrations/claude-desktop/README.md) is a `.mcpb` file you build once. From `oss/gamecrowds`, run `python tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb` with an `--out` path that does not exist yet, then open the file in Claude Desktop. It carries GameCrowds itself, needs only Python 3.10 or later, and asks for your optional YouTube key in a masked field. Live report scans run from the command line, not from the extension.
+The extension in [`integrations/claude-desktop`](oss/gamecrowds/integrations/claude-desktop/README.md) is a `.mcpb` file you build once. From `oss/gamecrowds`, run `python tools/build_mcpb.py --out C:\path\to\gamecrowds-0.1.0.mcpb` (Windows) or `python3 tools/build_mcpb.py --out /absolute/path/gamecrowds-0.1.0.mcpb` (macOS and Linux) with an `--out` path that does not exist yet, then open the file in Claude Desktop. It carries GameCrowds itself, needs only Python 3.10 or later, and asks for your optional YouTube key in a masked field. Live report scans run from the command line, not from the extension.
 
 If a desktop client does not inherit your shell `PATH`, replace `"gamecrowds"` in the snippets below with the full path from `where.exe gamecrowds` (Windows) or `which gamecrowds` (macOS and Linux).
 
@@ -319,16 +320,51 @@ Pass `--candidates APP_ID ...` with titles from your game's Steam "More Like Thi
 
 ### Prepare and export a local game report
 
-Start with your Steam app ID and three to five reviewed comparable game IDs:
+Enable the local capture, review and export switches in your terminal before you capture or scan records (export flags are checked both when a record is captured and when `export` runs):
+
+- macOS or Linux:
+  ```sh
+  export GAMECROWDS_DOSSIER_STEAM_MANUAL=1
+  export GAMECROWDS_DOSSIER_REVIEW_LINKS=1
+  export GAMECROWDS_DOSSIER_YOUTUBE=1
+  export GAMECROWDS_DOSSIER_EXPORT_STEAM=1
+  export GAMECROWDS_DOSSIER_EXPORT_OWNER=1
+  export GAMECROWDS_DOSSIER_EXPORT_YOUTUBE=1
+  ```
+- Windows PowerShell:
+  ```powershell
+  $env:GAMECROWDS_DOSSIER_STEAM_MANUAL = '1'
+  $env:GAMECROWDS_DOSSIER_REVIEW_LINKS = '1'
+  $env:GAMECROWDS_DOSSIER_YOUTUBE = '1'
+  $env:GAMECROWDS_DOSSIER_EXPORT_STEAM = '1'
+  $env:GAMECROWDS_DOSSIER_EXPORT_OWNER = '1'
+  $env:GAMECROWDS_DOSSIER_EXPORT_YOUTUBE = '1'
+  ```
+
+Then prepare the run with your Steam app ID and three to five reviewed comp IDs, capture and confirm the target game proof, a creator `identity` and a coverage video, and export:
 
 ```text
 gamecrowds doctor
 gamecrowds scan 9100001 --comps 9200001 9200002 9200003
+gamecrowds capture-dossier RUN https://store.steampowered.com/app/9100001/ --app 9100001 --kind steam_app --locale en-US --title "Lantern Hollow"
+gamecrowds review-dossier RUN OBS_APP confirmed
+gamecrowds capture-dossier RUN https://www.youtube.com/channel/UCtestaaaa --app 9100001 --kind identity --subject youtube:UCtestaaaa --title "Night Owl Plays"
+gamecrowds review-dossier RUN OBS_ID confirmed
+gamecrowds capture-dossier RUN "https://www.youtube.com/watch?v=vidLH000001" --app 9100001 --kind youtube_video --subject youtube:UCtestaaaa --published 2026-12-01
+gamecrowds review-dossier RUN OBS_VIDEO confirmed --app 9100001
 gamecrowds dedupe RUN
-gamecrowds export RUN dossier --format json
+gamecrowds export RUN dossier --format csv
 ```
 
-`scan` without `--live` sets up the report and makes no API calls. Run a live scan with `gamecrowds scan 9100001 --run RUN --live --providers youtube` (or `twitch`, `igdb`). Exports come in `json`, `csv` or `markdown`. On the command line, `gamecrowds export RUN dossier --format markdown --as-of 2026-12-01T00:00:00Z` sets an optional UTC view time. Through MCP, `dossier_export` takes `run`, `format` and an optional `as_of` parameter in the same format.
+Replace `RUN` with the `run:...` ID returned by `scan`, and replace `OBS_APP`, `OBS_ID` and `OBS_VIDEO` with each `observation:...` ID printed by `capture-dossier` (or listed under `observations_for_review` in `dedupe`). `scan` without `--live` sets up the report and makes no API calls. Run a live scan with `gamecrowds scan 9100001 --run RUN --live --providers youtube` (or `twitch`, `igdb`), then confirm each pending video and creator identity with `review-dossier` (adding `--app APP_ID` for covered videos or articles, and enabling `GAMECROWDS_DOSSIER_EXPORT_TWITCH=1` before Twitch scans/exports) so `export` writes real rows instead of empty pending output.
+
+Exports come in `json`, `csv` or `markdown`. On the command line, `gamecrowds export RUN dossier --format markdown` defaults to the current UTC time, or add `--as-of YYYY-MM-DDTHH:MM:SSZ` (at or after the run creation time, up to now) to set an earlier UTC view time. Through MCP, `dossier_export` takes `run`, `format` and an optional `as_of` parameter in the same format.
+
+### More CLI commands
+
+- **Coverage review:** `gamecrowds coverage <app> [--status unconfirmed|confirmed|rejected|filtered|all]` lists tracked YouTube videos by status without making API calls, and `gamecrowds reject <app> <video_id> [--note "..."]` marks a candidate video as not coverage of your game.
+- **Local report review and hiding:** `gamecrowds vet-community <run> <identity> <thread> <rules>` marks a reviewed Reddit community with its confirmed thread and rules as vetted, `gamecrowds suppress-dossier <source> <identity>` permanently hides a creator, channel, game or proof link from future local `dedupe` results and `export` files, and `gamecrowds purge-expired` clears up to 500 expired cached payloads offline.
+- **Retired Content Analysis stub:** `gamecrowds outlet-search <keyword>` always refuses live or paid requests and points you to `gamecrowds outlet-sample <file>` for reading saved local JSON samples.
 
 ### Optional: weighted comp scoring
 
@@ -338,7 +374,7 @@ With `GAMECROWDS_IDF_PATH` unset, every shared Steam tag counts the same, and th
 gamecrowds idf-build tests/fixtures/idf_corpus_synthetic.json gamecrowds-example-idf.tsv
 ```
 
-Point `GAMECROWDS_IDF_PATH` to the generated TSV file (`$env:GAMECROWDS_IDF_PATH = 'C:/path/to/gamecrowds-idf.tsv'` in PowerShell or `export GAMECROWDS_IDF_PATH=/path/to/gamecrowds-idf.tsv` on macOS and Linux). Comp results then report that your table was used. If the variable is set but the file is missing or invalid, `comps` stops with an error instead of quietly falling back.
+Point `GAMECROWDS_IDF_PATH` to the generated TSV file (`$env:GAMECROWDS_IDF_PATH = 'C:/path/to/gamecrowds-example-idf.tsv'` in PowerShell or `export GAMECROWDS_IDF_PATH=/path/to/gamecrowds-example-idf.tsv` on macOS and Linux). PowerShell `$env:` variables apply only to the current terminal session, so re-set it in new terminals or use `setx GAMECROWDS_IDF_PATH "C:\path\to\gamecrowds-example-idf.tsv"` to persist it on Windows. Comp results then report that your table was used. If the variable is set but the file is missing or invalid, `comps` stops with an error instead of quietly falling back.
 
 ## Your data and the live switches
 
@@ -359,6 +395,16 @@ Live report providers are off by default. Each one needs its own switch and cred
 - `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` gates only the MCP server. There, `dossier_scan` makes live calls only when the server started with this switch and the call passes `live: true`. The CLI does not read it.
 
 `gamecrowds doctor` shows which providers are ready.
+
+### Environment variables (.env.example)
+
+GameCrowds reads settings from your shell or MCP client `env` block and never loads a `.env` file automatically. See [`.env.example`](oss/gamecrowds/.env.example) for the full blank list:
+
+- **Core and scoring:** `GAMECROWDS_YOUTUBE_API_KEY`, `GAMECROWDS_HOME`, `GAMECROWDS_IDF_PATH`
+- **Local report manual review and providers:** `GAMECROWDS_ENABLE_DOSSIER_LIVE`, `GAMECROWDS_DOSSIER_STEAM_MANUAL`, `GAMECROWDS_DOSSIER_REVIEW_LINKS`, `GAMECROWDS_DOSSIER_REVIEW_HOSTS`, `GAMECROWDS_DOSSIER_STEAM_LOCALES`, `GAMECROWDS_DOSSIER_YOUTUBE`, `GAMECROWDS_DOSSIER_TWITCH`, `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL`, `GAMECROWDS_DOSSIER_IGDB_COMMERCIAL`, `GAMECROWDS_DOSSIER_IGDB_COMMERCIAL_ATTESTED`, `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID`, `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET`
+- **Local report export gates (must be `1` at capture/scan time and export time):** `GAMECROWDS_DOSSIER_EXPORT_STEAM`, `GAMECROWDS_DOSSIER_EXPORT_OWNER`, `GAMECROWDS_DOSSIER_EXPORT_YOUTUBE`, `GAMECROWDS_DOSSIER_EXPORT_TWITCH`
+- **Local request caps:** `GAMECROWDS_DOSSIER_YOUTUBE_SEARCHES`, `GAMECROWDS_DOSSIER_YOUTUBE_READS`, `GAMECROWDS_DOSSIER_TWITCH_PAGES`, `GAMECROWDS_DOSSIER_IGDB_REQUESTS`
+- **Optional paid DataForSEO (off by default):** `GAMECROWDS_ENABLE_PAID_LIVE`, `DATAFORSEO_API_KEY` (or `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`)
 
 ## All supported endpoints
 
@@ -448,3 +494,5 @@ python -I -B tools/release.py verify /absolute/path/to/gamecrowds-candidate --wh
 ## License
 
 GameCrowds' CLI and MCP code is licensed under the GNU Affero General Public License, version 3 or later (`AGPL-3.0-or-later`). Glim mascot artwork and custom diagrams under `docs/assets/` are copyright Matt Burns, all rights reserved. Editorial content, game imagery, brand assets and third-party data have separate rights. See [License](oss/gamecrowds/LICENSE), [Copyright and scope](oss/gamecrowds/NOTICE), [Third-party notices](oss/gamecrowds/THIRD-PARTY-NOTICES.md) and [Package inventory](oss/gamecrowds/PACKAGE-CONTENTS.md).
+
+**Brand and Trademark Notice (AGPLv3 Section 7(e)):** Under Section 7(e) of the GNU Affero General Public License version 3, the `AGPL-3.0-or-later` code license does not grant permission to use the **GameCrowds** name, the **Glim** mascot name or artwork, or any GameCrowds brand logos or wordmarks. Those marks and brand assets are reserved separately by Matt Burns, and modified versions or forks must remove or replace them so downstream users are not misled about origin or endorsement.

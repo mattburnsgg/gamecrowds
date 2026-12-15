@@ -140,7 +140,9 @@ class InstalledSmoke(unittest.TestCase):
             self.assertIn('Night Owl Plays', cli('leads', game, '--comps', comp))
             youtube = [query for path, query in server.requests if path.startswith("/youtube/")]
             self.assertTrue(youtube)
-            self.assertTrue(all(query.get("key") == world.DUMMY_KEY for query in youtube))
+            self.assertTrue(all("key" not in query for query in youtube))
+            self.assertTrue(server.youtube_keys)
+            self.assertTrue(all(k == world.DUMMY_KEY for k in server.youtube_keys))
 
 
 if __name__ == "__main__":
