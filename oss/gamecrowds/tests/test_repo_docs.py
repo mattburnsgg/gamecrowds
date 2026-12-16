@@ -128,6 +128,28 @@ class ManifestParity(unittest.TestCase):
         included = {line.split(' ', 1)[1] for line in lines if line.startswith('include ')}
         self.assertEqual(included, {name for name in FILES if not name.startswith('src/')})
 
+        candidates = [ROOT / '.github' / 'workflows']
+        if len(ROOT.parents) > 1:
+            candidates.append(ROOT.parents[1] / '.github' / 'workflows')
+        workflow_dirs = [path for path in candidates if path.is_dir()]
+        self.assertTrue(list((ROOT / '.github' / 'workflows').glob('*.yml')))
+        try:
+            import yaml
+        except ImportError:
+            yaml = None
+        for wf_dir in workflow_dirs:
+            for wf in sorted(wf_dir.glob('*.yml')):
+                text = wf.read_text(encoding='utf-8')
+                with self.subTest(workflow=str(wf)):
+                    if yaml is not None:
+                        self.assertIsInstance(yaml.safe_load(text), dict)
+                    for lineno, line in enumerate(text.splitlines(), 1):
+                        stripped = line.lstrip()
+                        if stripped.startswith('run:'):
+                            value = stripped[4:].strip()
+                            if not value.startswith(('|', '>', "'", '"')):
+                                self.assertNotIn(': ', value, f'{wf.name}:{lineno} unquoted run scalar contains ": "')
+
 
 class PlainDocs(unittest.TestCase):
     def test_reader_facing_docs_skip_semicolons_and_em_dashes(self):

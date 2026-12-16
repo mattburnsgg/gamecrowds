@@ -25,8 +25,11 @@ jobs:
       - name: Run Python OSS unit tests
         run: python -I -B -m unittest discover -s tests -v
       - name: Cache build wheels
-        run: python -m pip download --only-binary=:all: --dest "${{ runner.temp }}/wheels" "setuptools>=77" wheel packaging
+        run: |
+          python -m pip download --only-binary=:all: --dest "${{ runner.temp }}/wheels" "setuptools>=77" wheel packaging
       - name: Stage, inspect both archives and test the wheel offline
-        run: python -I -B tools/release.py verify "${{ runner.temp }}/gamecrowds-candidate" --wheels "${{ runner.temp }}/wheels"
+        run: |
+          python -I -B tools/release.py verify "${{ runner.temp }}/gamecrowds-candidate" --wheels "${{ runner.temp }}/wheels"
       - name: Verify editable install and CLI setup check offline
-        run: python -c "import os, pathlib, subprocess, venv; temp = pathlib.Path(os.environ['RUNNER_TEMP']); env = temp / 'editable-venv'; venv.EnvBuilder(with_pip=True).create(env); scripts = env / ('Scripts' if os.name == 'nt' else 'bin'); py = str(scripts / ('python.exe' if os.name == 'nt' else 'python')); gc = str(scripts / ('gamecrowds.exe' if os.name == 'nt' else 'gamecrowds')); wheels = str(temp / 'wheels'); pip = [py, '-I', '-B', '-m', 'pip', '--isolated', '--disable-pip-version-check', '--no-input', 'install', '--no-index', '--no-cache-dir']; subprocess.run([*pip, '--find-links', wheels, 'setuptools>=77', 'wheel', 'packaging'], check=True); subprocess.run([*pip, '--no-deps', '--no-build-isolation', '-e', '.'], check=True); subprocess.run([gc, '--version'], check=True); subprocess.run([gc, 'doctor'], check=True)"
+        run: |
+          python -c "import os, pathlib, subprocess, venv; temp = pathlib.Path(os.environ['RUNNER_TEMP']); env = temp / 'editable-venv'; venv.EnvBuilder(with_pip=True).create(env); scripts = env / ('Scripts' if os.name == 'nt' else 'bin'); py = str(scripts / ('python.exe' if os.name == 'nt' else 'python')); gc = str(scripts / ('gamecrowds.exe' if os.name == 'nt' else 'gamecrowds')); wheels = str(temp / 'wheels'); pip = [py, '-I', '-B', '-m', 'pip', '--isolated', '--disable-pip-version-check', '--no-input', 'install', '--no-index', '--no-cache-dir']; subprocess.run([*pip, '--find-links', wheels, 'setuptools>=77', 'wheel', 'packaging'], check=True); subprocess.run([*pip, '--no-deps', '--no-build-isolation', '-e', '.'], check=True); subprocess.run([gc, '--version'], check=True); subprocess.run([gc, 'doctor'], check=True)"
