@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import re
 import runpy
+import stat
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -25,6 +27,7 @@ from gamecrowds import (
     devchan,
     dossier_service,
     dossier_sources,
+    dossier_store,
     dossier_transport,
     idf,
     matching,
@@ -307,6 +310,75 @@ class WindowsReliabilityAndPackagingTests(helpers.StandinCase):
                     dossier_service.export(run, 'json', dout, as_of='2026-12-06T10:05:00Z')
             self.assertTrue(dout.is_file())
             self.assertIn('123', dout.read_text(encoding='utf-8'))
+
+        # macOS /var -> private/var and /tmp -> private/tmp root OS symlinks are allowed ONLY as ancestors.
+        import gamecrowds.store as store_mod
+        release = runpy.run_path(str(ROOT / 'tools' / 'release.py'))
+        dir_stat = os.stat_result((stat.S_IFDIR | 0o755, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        lnk_stat = os.stat_result((stat.S_IFLNK | 0o777, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        reg_stat = os.stat_result((stat.S_IFREG | 0o644, 0, 0, 0, 0, 0, 10, 0, 0, 0))
+        link_targets = {'/var': 'private/var', '/tmp': 'private/tmp', '/var/folders/evil': '/etc'}
+
+        def fake_readlink(raw):
+            key = Path(raw).as_posix()
+            if key in link_targets:
+                return link_targets[key]
+            raise OSError(errno.EINVAL, 'not a link')
+
+        def fake_lstat(path_obj):
+            p = path_obj.as_posix()
+            if p in link_targets or p.endswith('/leaf-link'):
+                return lnk_stat
+            if p.endswith(('.tsv', '.sqlite3')):
+                return reg_stat
+            return dir_stat
+
+        def fake_stat(path_obj):
+            p = path_obj.as_posix()
+            if p.endswith(('.tsv', '.sqlite3')):
+                return reg_stat
+            return dir_stat
+
+        with mock.patch.object(sys, 'platform', 'darwin'), \
+                mock.patch('os.readlink', side_effect=fake_readlink), \
+                mock.patch.object(Path, 'lstat', fake_lstat), \
+                mock.patch.object(Path, 'stat', fake_stat):
+            self.assertTrue(idf.is_macos_system_link(Path('/var')))
+            self.assertTrue(idf.is_macos_system_link(Path('/tmp')))
+            self.assertFalse(idf.is_macos_system_link(Path('/var/folders/evil')))
+            self.assertEqual(idf._regular(Path('/var/folders/tmp123/dossier/tags.tsv')), reg_stat)
+            self.assertEqual(idf._regular(Path('/tmp/tmp123/tags.tsv')), reg_stat)
+            self.assertTrue(dossier_store._regular(Path('/var'), stat.S_ISDIR, allow_macos_system_link=True))
+            self.assertTrue(dossier_store._regular(Path('/tmp'), stat.S_ISDIR, allow_macos_system_link=True))
+            release['directory'](Path('/var/folders/tmp123/candidate'))
+
+            # Never allow symlinks inside /var/folders/... or /tmp/..., nor on the leaf itself.
+            with self.assertRaises(idf.IDFError):
+                idf._regular(Path('/var/folders/evil/tags.tsv'))
+            with self.assertRaises(idf.IDFError):
+                idf._regular(Path('/var/folders/tmp123/leaf-link'))
+            with self.assertRaises(dossier_store.DossierStoreError):
+                dossier_store._regular(Path('/var/folders/evil'), stat.S_ISDIR, allow_macos_system_link=True)
+            with self.assertRaises(dossier_store.DossierStoreError):
+                dossier_store._regular(Path('/var'), stat.S_ISDIR, allow_macos_system_link=False)
+            with self.assertRaises(ValueError):
+                release['directory'](Path('/var/folders/evil/candidate'))
+            with self.assertRaises(ValueError):
+                release['directory'](Path('/var'))
+
+            # store.read_saved_comp_base also accepts /var ancestor on darwin and rejects /var/folders/evil.
+            with mock.patch.object(idf, 'local_path', return_value=Path('/var/folders/tmp123/gamecrowds.sqlite3')), \
+                    mock.patch.object(Path, 'exists', return_value=False), \
+                    mock.patch.object(Path, 'open', side_effect=OSError('reached open')) as mopen:
+                self.assertIsNone(store_mod.read_saved_comp_base('9100001'))
+                self.assertEqual(mopen.call_count, 1)
+            with mock.patch.object(idf, 'local_path', return_value=Path('/var/folders/evil/gamecrowds.sqlite3')), \
+                    mock.patch.object(Path, 'open', side_effect=AssertionError('must not reach open')):
+                self.assertIsNone(store_mod.read_saved_comp_base('9100001'))
+
+        with mock.patch.object(sys, 'platform', 'linux'), mock.patch('os.readlink', side_effect=fake_readlink):
+            self.assertFalse(idf.is_macos_system_link(Path('/var')))
+            self.assertFalse(idf.is_macos_system_link(Path('/tmp')))
 
 
 class HostedParityTests(helpers.StandinCase):

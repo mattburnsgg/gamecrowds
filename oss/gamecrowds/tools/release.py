@@ -117,18 +117,34 @@ DIRECTORIES = {
 }
 
 
-def metadata(path):
+def _is_macos_system_link(path):
+    if sys.platform != "darwin":
+        return False
+    raw = path.as_posix()
+    try:
+        if raw == "/var":
+            return os.readlink(raw) == "private/var"
+        if raw == "/tmp":
+            return os.readlink(raw) == "private/tmp"
+    except OSError:
+        return False
+    return False
+
+
+def metadata(path, *, allow_macos_system_link=False):
     entry = path.lstat()
     if stat.S_ISLNK(entry.st_mode) or (
-        getattr(entry, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        (getattr(entry, "st_file_attributes", 0) or 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
     ):
+        if allow_macos_system_link and _is_macos_system_link(path):
+            return path.stat()
         raise ValueError(f"Linked path is not allowed: {path}")
     return entry
 
 
 def directory(path):
     for part in (*reversed(path.parents), path):
-        if not stat.S_ISDIR(metadata(part).st_mode):
+        if not stat.S_ISDIR(metadata(part, allow_macos_system_link=part in path.parents).st_mode):
             raise ValueError(f"Expected a directory: {part}")
 
 

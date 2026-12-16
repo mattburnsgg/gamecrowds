@@ -7,7 +7,7 @@ import sqlite3
 import stat
 from uuid import uuid4
 
-from .idf import _linked, local_path
+from .idf import _linked, is_macos_system_link, local_path
 
 
 NAME = "dossiers-v1.sqlite3"
@@ -64,12 +64,21 @@ class DossierStoreError(ValueError):
     """Local dossier state could not be opened safely."""
 
 
-def _regular(path, mode):
+def _regular(path, mode, *, allow_macos_system_link=False):
     try:
         info = path.lstat()
     except FileNotFoundError:
         return False
-    if _linked(info) or not mode(info.st_mode):
+    if _linked(info):
+        if allow_macos_system_link and is_macos_system_link(path):
+            try:
+                target = path.stat()
+            except OSError:
+                raise DossierStoreError("Use a local dossier directory without links.") from None
+            if mode(target.st_mode):
+                return True
+        raise DossierStoreError("Use a local dossier directory without links.")
+    if not mode(info.st_mode):
         raise DossierStoreError("Use a local dossier directory without links.")
     return True
 
@@ -77,11 +86,12 @@ def _regular(path, mode):
 def _path(home, write):
     folder = local_path(home)
     for directory in (*reversed(folder.parents), folder):
-        if not _regular(directory, stat.S_ISDIR):
+        allow_sys = directory in folder.parents
+        if not _regular(directory, stat.S_ISDIR, allow_macos_system_link=allow_sys):
             if not write:
                 return None
             directory.mkdir(exist_ok=True)
-            _regular(directory, stat.S_ISDIR)
+            _regular(directory, stat.S_ISDIR, allow_macos_system_link=allow_sys)
     path = folder / NAME
     present = _regular(path, stat.S_ISREG)
     for suffix in ("-journal", "-wal", "-shm"):

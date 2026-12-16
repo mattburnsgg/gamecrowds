@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import stat
+import sys
 import tempfile
 import unicodedata
 
@@ -82,10 +83,29 @@ def local_path(value):
     return path
 
 
+def is_macos_system_link(path):
+    """Return True only for macOS root /var -> private/var and /tmp -> private/tmp OS symlinks."""
+    if sys.platform != 'darwin':
+        return False
+    raw = path.as_posix()
+    try:
+        if raw == '/var':
+            return os.readlink(raw) == 'private/var'
+        if raw == '/tmp':
+            return os.readlink(raw) == 'private/tmp'
+    except OSError:
+        return False
+    return False
+
+
 def _regular(path, *, new=False):
     for component in reversed(path.parents):
         info = component.lstat()
-        if not stat.S_ISDIR(info.st_mode) or _linked(info):
+        if _linked(info):
+            if is_macos_system_link(component) and stat.S_ISDIR(component.stat().st_mode):
+                continue
+            raise IDFError('Use an existing local folder, without symlinks or shortcuts in its path.')
+        if not stat.S_ISDIR(info.st_mode):
             raise IDFError('Use an existing local folder, without symlinks or shortcuts in its path.')
     try:
         info = path.lstat()
@@ -100,7 +120,7 @@ def _regular(path, *, new=False):
 
 def _linked(info):
     return (stat.S_ISLNK(info.st_mode)
-            or bool(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+            or bool((getattr(info, 'st_file_attributes', 0) or 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
 
 
 def _bounded_text(path, maximum):

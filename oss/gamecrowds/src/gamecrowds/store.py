@@ -82,7 +82,11 @@ def read_saved_comp_base(appid):
         for component in (*reversed(path.parents), path):
             info = component.lstat()
             expected = stat.S_ISREG if component == path else stat.S_ISDIR
-            if not expected(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if idf._linked(info):
+                if component != path and idf.is_macos_system_link(component) and expected(component.stat().st_mode):
+                    continue
+                return None
+            if not expected(info.st_mode):
                 return None
         if any(path.with_name(path.name + suffix).exists() for suffix in ('-wal', '-journal')):
             return None
