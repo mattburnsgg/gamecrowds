@@ -49,7 +49,7 @@ The `AGPL-3.0-or-later` CLI and all 17 MCP tools stay free on your own API keys,
 | License and price | `AGPL-3.0-or-later`, free on your own keys | $29/mo standard, or $9.99/mo for life for Founding 20 (`FANTASTICFOUNDER`, 66% off) at [gamecrowds.com/pricing](https://gamecrowds.com/pricing/) |
 | Keys and setup | Your own API keys and local schedules | No API key setup, 3 active games and 20 full lookups a month |
 | Matching and exports | Deterministic matching, local SQLite, CSV, JSON and Markdown | Deterministic matching, saved reports, shortlists, private press kits and Steam UTM exports for each creator |
-| Alerts and monitoring | Manual `gamecrowds refresh` and feed checks | Discord, Slack and email alerts plus weekly coverage and Steam festival radar |
+| Alerts and monitoring | Manual `gamecrowds refresh` and feed checks | Discord and Slack alerts when YouTubers or Twitch streamers cover your game, plus Weekly Radar email digests |
 
 ## Quickstart
 
