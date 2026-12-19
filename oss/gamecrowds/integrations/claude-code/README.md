@@ -39,9 +39,12 @@ Live report scans stay off until you set these in your shell before you start Cl
 
 ## What data leaves your machine
 
-- Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
-- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live report scan, any game whose title you haven't reviewed yet is searched by its Steam store URL, which contains the app ID.
+- Steam's store, news and charts endpoints (`api.steampowered.com`) receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
+- The YouTube Data API (`www.googleapis.com/youtube/v3/`) receives your game and comp titles as search queries, video IDs and channel IDs, along with your API key when you set one. During a live report scan, unreviewed games resolve their title from supplied info, local cache or Steam's keyless endpoint before falling back to the Steam store URL.
+- YouTube Channel RSS (`www.youtube.com/feeds/videos.xml`) receives only the `UC...` channel ID you request with `youtube_channel_feed`, with no key.
+- Bluesky public search (`public.api.bsky.app`) receives only the search query you pass to `bluesky_posts`, with no key.
 - Twitch and IGDB are contacted only during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- Optional paid DataForSEO (`api.dataforseo.com`) is contacted only when `GAMECROWDS_ENABLE_PAID_LIVE=1`, DataForSEO credentials are set, and `dataforseo_signals` is called with `allow_paid: true`, receiving only the query or keywords you send.
 - Nothing is sent to any GameCrowds server.
 
 ## Check it

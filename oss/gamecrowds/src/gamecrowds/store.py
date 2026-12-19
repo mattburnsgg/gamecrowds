@@ -248,6 +248,16 @@ class Store:
         return [dict(r) for r in self.db.execute("SELECT video_id, fetched_at FROM videos WHERE fetched_at < ? AND status = 'ok' "
                                                  'ORDER BY fetched_at', (cut,))]
 
+    def channel_ids(self):
+        return [r['channel_id'] for r in self.db.execute('SELECT channel_id FROM channels ORDER BY channel_id')]
+
+    def stale_channels(self, days):
+        """Stored channel rows fetched more than `days` days ago, oldest first."""
+        cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return [dict(r) for r in self.db.execute(
+            'SELECT channel_id, fetched_at FROM channels WHERE fetched_at < ? ORDER BY fetched_at, channel_id', (cut,)
+        )]
+
     # Coverage tracker
     def add_coverage(self, game, vid, rule, detail, flag, status):
         """Adds a candidate. A video already decided (confirmed or rejected) keeps its decision."""

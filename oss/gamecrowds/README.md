@@ -11,7 +11,7 @@
   <img alt="Python 3.10 or later" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-2ea44f">
   <img alt="MCP tools: 17" src="https://img.shields.io/badge/MCP%20tools-17-1b7f4c">
-  <img alt="Offline tests: 399" src="https://img.shields.io/badge/offline%20tests-399-1b7f4c">
+  <img alt="Offline tests: 414" src="https://img.shields.io/badge/offline%20tests-414-1b7f4c">
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
   <a href="https://gamecrowds.com">gamecrowds.com</a>
 </p>
 
-GameCrowds helps indie game developers across genres find the creators most likely to care about their game. Give it your Steam link and it finds comparable games, then shows you who covered them, with links to every video so you can check each match yourself. It runs on your computer with your own free API keys, works from the command line or inside your AI tool through 17 MCP tools, and saves everything in local SQLite files you can export to JSON, CSV or Markdown.
+GameCrowds helps indie game developers across genres find the creators most likely to care about their game. Give it your Steam link and it finds comparable games, then shows you who covered them, with up to 5 latest proof videos per creator for readability so you can check each match yourself (while coverage tracking stores every matched video). It runs on your computer with your own free API keys, works from the command line or inside your AI tool through 17 MCP tools, and saves everything in local SQLite files you can export to JSON, CSV or Markdown.
 
 ## See a real result first
 
@@ -32,13 +32,24 @@ Before installing anything, check a live game report: [Hozy on gamecrowds.com](h
   <img src="https://raw.githubusercontent.com/mattburnsgg/gamecrowds/main/oss/gamecrowds/docs/assets/web-game-dossier.png" alt="gamecrowds.com Hozy game report page showing creator coverage cards with direct YouTube video links, subscriber counts, views and filter controls" width="760">
 </p>
 
-At [gamecrowds.com/try/](https://gamecrowds.com/try/), you can run free live lookups right in your browser (up to 3 new games a day) or browse 12 example game reports with no install. The site also includes [free browser tools](https://gamecrowds.com/tools/), the [Indie Steam Creator Outreach Kit](https://gamecrowds.com/playbook/), [Docs](https://gamecrowds.com/docs/), an [open-source overview](https://gamecrowds.com/open-source/), and [GameCrowds Pro (Early Access)](https://gamecrowds.com/waitlist/) for saved reports and weekly alerts. The open-source CLI and MCP server below run locally on your own keys:
+At [gamecrowds.com/try/](https://gamecrowds.com/try/), you can run free live lookups right in your browser (up to 3 new games a day) or browse 12 example game reports with no install. The site also includes [free browser tools](https://gamecrowds.com/tools/), the [Indie Steam Creator Outreach Kit](https://gamecrowds.com/playbook/), [Docs](https://gamecrowds.com/docs/), an [open-source overview](https://gamecrowds.com/open-source/), and [GameCrowds Pro](https://gamecrowds.com/pricing/) for hosted lookups, saved workspaces and automated alerts. The open-source CLI and MCP server below run locally on your own keys:
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattburnsgg/gamecrowds/main/oss/gamecrowds/docs/assets/web-try-lookup.png" alt="gamecrowds.com Try GameCrowds page showing Glim with a telescope, the Steam link search bar and featured example game reports" width="760">
 </p>
 
 GameCrowds aims for a short list you can trust and check yourself, so it favors accuracy over volume. In the latest horror benchmark ([BENCHMARK.md](https://github.com/mattburnsgg/gamecrowds/blob/main/oss/gamecrowds/BENCHMARK.md), test 4, v6), all 35 top picks were rated relevant, none of the 66 video links pointed to the wrong game, and the game nobody had covered got no false matches. That same run found 5 of the 136 creators known to have covered the test games, and the benchmark page explains why it missed the rest.
+
+### Local open-source vs hosted GameCrowds Pro
+
+The `AGPL-3.0-or-later` CLI and all 17 MCP tools stay free on your own API keys, with deterministic matching, zero AI prompts and zero scraped emails. If you'd rather skip API key setup and local schedules, [GameCrowds Pro](https://gamecrowds.com/pricing/) is live at $29/mo, or $9.99/mo for life for the Founding 20 studios with code `FANTASTICFOUNDER` (66% off, locked while active, cancel anytime).
+
+| What you get | Local open-source (CLI and MCP) | Hosted GameCrowds Pro |
+| --- | --- | --- |
+| License and price | `AGPL-3.0-or-later`, free on your own keys | $29/mo standard, or $9.99/mo for life for Founding 20 (`FANTASTICFOUNDER`, 66% off) at [gamecrowds.com/pricing](https://gamecrowds.com/pricing/) |
+| Keys and setup | Your own API keys and local schedules | No API key setup, 3 active games and 20 full lookups a month |
+| Matching and exports | Deterministic matching, local SQLite, CSV, JSON and Markdown | Deterministic matching, saved reports, shortlists, private press kits and Steam UTM exports for each creator |
+| Alerts and monitoring | Manual `gamecrowds refresh` and feed checks | Discord, Slack and email alerts plus weekly coverage and Steam festival radar |
 
 ## Quickstart
 
@@ -145,13 +156,13 @@ The quickstart installs straight from the folder. The staged install below is th
 - **Stays on your computer.** Results live in SQLite files on your machine, and [Your data](#your-data-and-the-live-switches) lists every request that leaves it.
 - **Works before you add a key.** Comps come from Steam tags with no key. Add your own free YouTube, Twitch or IGDB credentials when you want creator coverage.
 - **Made for AI tools.** A native MCP server with 17 tools, a Claude Code plugin and a `.mcpb` bundle you open in Claude Desktop.
-- **Tested offline.** 399 tests run offline against a local stand-in for Steam and YouTube, with no network access.
+- **Tested offline.** 414 tests run offline against a local stand-in for Steam and YouTube, with no network access.
 
 ## What it does
 
 - **Comparable games (comps).** Paste your game's Steam link for up to five comps, scored by shared Steam tags. Add an optional tag weight table so rare tags count for more. Add or remove comps before searching creators.
 - **Coverage tracker.** Searches YouTube for videos of your own game. A video counts when its description links your Steam page, or when its title clearly names your game and not a sequel, a look-alike or a listicle. You confirm each video on the command line, and new searches never overwrite your decisions.
-- **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with the videos that put each creator on the list. Open each video before you pitch, and export the list to CSV. The list has public channel links only, with no email addresses.
+- **Creator leads and exports.** `leads` lists channels whose videos cover your comps, with up to 5 latest proof videos per creator for readability (while coverage tracking stores every matched video). Open the videos before you pitch, and export the list to CSV. The list has public channel links only, with no email addresses.
 - **Creator reports and dedupe.** Run `doctor`, `scan`, `dedupe` and `export` for a local game report. `dedupe` splits creators into new creators to pitch and creators who already covered your game, based on what the scan found. You vet public communities by hand with `vet-community`, one reviewed thread and its rules at a time.
 - **Pitch angles from Steam reviews.** Fetch recent player reviews of a comp into your AI tool to summarize what players praise and dislike. GameCrowds makes no LLM API call of its own.
 
@@ -380,9 +391,12 @@ Point `GAMECROWDS_IDF_PATH` to the generated TSV file (`$env:GAMECROWDS_IDF_PATH
 
 What leaves your machine:
 
-- Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
-- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. During a live report scan, any game whose title you have not reviewed yet is searched by its Steam store URL, which contains the app ID.
-- Twitch and IGDB are contacted only during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- Steam's store, news and charts endpoints (`api.steampowered.com`) receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
+- The YouTube Data API (`www.googleapis.com/youtube/v3/`) receives your game and comp titles as search queries, video IDs and channel IDs, along with your API key when you set one. During a live report scan, unreviewed games resolve their title from supplied info, local cache or Steam's keyless endpoint before falling back to the Steam URL.
+- YouTube Channel RSS (`youtube.com/feeds/videos.xml`) receives only the `UC...` channel ID you request with `channel-feed` or `youtube_channel_feed`, with no key.
+- Bluesky public search (`public.api.bsky.app`) receives only the search query you pass to `bluesky` or `bluesky_posts`, with no key.
+- Twitch and IGDB are contacted only when enabled during a live Twitch or IGDB report scan. Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- Optional paid DataForSEO (`api.dataforseo.com`) is contacted only when explicitly enabled (`--live --allow-paid` on the CLI, or `GAMECROWDS_ENABLE_PAID_LIVE=1` and `allow_paid: true` in MCP with your credentials), receiving only your query or keywords.
 - Nothing is sent to any GameCrowds server.
 
 GameCrowds keeps saved coverage in `gamecrowds.sqlite3` and local game reports in `dossiers-v1.sqlite3` inside `GAMECROWDS_HOME` (or your default local data folder). GameCrowds doesn't save video descriptions, hides anything that looks like an email address, and records when it fetched each YouTube video. If you run report scans regularly, schedule `gamecrowds purge-expired` too. It clears out old cached results without going online.
@@ -400,7 +414,7 @@ Live report providers are off by default. Each one needs its own switch and cred
 
 GameCrowds reads settings from your shell or MCP client `env` block and never loads a `.env` file automatically. See [`.env.example`](https://github.com/mattburnsgg/gamecrowds/blob/main/oss/gamecrowds/.env.example) for the full blank list:
 
-- **Core and scoring:** `GAMECROWDS_YOUTUBE_API_KEY`, `GAMECROWDS_HOME`, `GAMECROWDS_IDF_PATH`
+- **Core, quota and scoring:** `GAMECROWDS_YOUTUBE_API_KEY` (or supported alias `YOUTUBE_API_KEY`), `GAMECROWDS_HOME`, `GAMECROWDS_IDF_PATH`, `GAMECROWDS_DAILY_SEARCHES`, `GAMECROWDS_DAILY_UNITS`
 - **Local report manual review and providers:** `GAMECROWDS_ENABLE_DOSSIER_LIVE`, `GAMECROWDS_DOSSIER_STEAM_MANUAL`, `GAMECROWDS_DOSSIER_REVIEW_LINKS`, `GAMECROWDS_DOSSIER_REVIEW_HOSTS`, `GAMECROWDS_DOSSIER_STEAM_LOCALES`, `GAMECROWDS_DOSSIER_YOUTUBE`, `GAMECROWDS_DOSSIER_TWITCH`, `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL`, `GAMECROWDS_DOSSIER_IGDB_COMMERCIAL`, `GAMECROWDS_DOSSIER_IGDB_COMMERCIAL_ATTESTED`, `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID`, `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET`
 - **Local report export gates (must be `1` at capture/scan time and export time):** `GAMECROWDS_DOSSIER_EXPORT_STEAM`, `GAMECROWDS_DOSSIER_EXPORT_OWNER`, `GAMECROWDS_DOSSIER_EXPORT_YOUTUBE`, `GAMECROWDS_DOSSIER_EXPORT_TWITCH`
 - **Local request caps:** `GAMECROWDS_DOSSIER_YOUTUBE_SEARCHES`, `GAMECROWDS_DOSSIER_YOUTUBE_READS`, `GAMECROWDS_DOSSIER_TWITCH_PAGES`, `GAMECROWDS_DOSSIER_IGDB_REQUESTS`
@@ -439,7 +453,7 @@ To get a YouTube key, create a project in the [Google Cloud console](https://con
 - Windows (`cmd` or PowerShell): `setx GAMECROWDS_YOUTUBE_API_KEY "your-key"`, then open a new terminal
 - macOS or Linux (`~/.zshrc` or `~/.bashrc`): `export GAMECROWDS_YOUTUBE_API_KEY=your-key`
 
-`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a leads scan across five comps costs 5 searches and 5 units, and `gamecrowds refresh` costs 1 unit per 50 saved videos with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
+`find_comps`, `comp_reviews`, `quota_status` and `dossier_doctor` use zero YouTube quota. One coverage search costs 1 search and 1 unit per 50 videos, a leads scan across five comps uses 5 searches and up to 5 video-detail units, plus 1 optional channel-detail unit when channels are uncached (capped by `--budget`), and `gamecrowds refresh` costs 1 unit per 50 saved videos plus 1 unit per 50 stale channels with zero searches. GameCrowds checks the remaining budget before the first network call and stops before it would exceed your daily allowance.
 
 ## How it works
 

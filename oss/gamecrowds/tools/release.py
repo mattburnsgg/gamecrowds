@@ -102,6 +102,7 @@ FILES = (
     "tests/test_rules.py",
     "tests/test_service.py",
     "tests/test_track109_parity_and_hardening.py",
+    "tests/test_track131_privacy_ttl_suppression.py",
     "tests/test_track87_hardening.py",
     "tests/test_youtube_client.py",
     "tools/build_mcpb.py",
@@ -156,7 +157,8 @@ def absolute_path(value):
 
 def check_env_example(path):
     names = {
-        "GAMECROWDS_YOUTUBE_API_KEY=", "GAMECROWDS_HOME=", "GAMECROWDS_IDF_PATH=",
+        "GAMECROWDS_YOUTUBE_API_KEY=", "YOUTUBE_API_KEY=", "GAMECROWDS_HOME=", "GAMECROWDS_IDF_PATH=",
+        "GAMECROWDS_DAILY_SEARCHES=", "GAMECROWDS_DAILY_UNITS=",
         "GAMECROWDS_ENABLE_DOSSIER_LIVE=", "GAMECROWDS_ENABLE_PAID_LIVE=",
         "DATAFORSEO_API_KEY=", "DATAFORSEO_LOGIN=", "DATAFORSEO_PASSWORD=",
         *("GAMECROWDS_DOSSIER_" + suffix + "=" for suffix in (

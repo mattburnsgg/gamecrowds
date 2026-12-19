@@ -122,10 +122,12 @@ def build_parser():
     s.add_argument('video_id', help="the video's YouTube link, or its id (the part after v= in the link)")
     s.add_argument('--note')
 
-    s = sub.add_parser('leads', help='creators who covered your comps, a starting list to check before you pitch (1 search and 1 unit per comp)')
+    s = sub.add_parser('leads', help='creators who covered your comps, a starting list to check before you pitch '
+                                     '(for five comps, 5 searches and up to 5 video-detail read units, plus 1 optional '
+                                     'channel-detail read unit when channels are uncached)')
     s.add_argument('steam_url')
     s.add_argument('--comps', nargs='*', help='app IDs to search instead of the saved comps')
-    s.add_argument('--budget', type=int)
+    s.add_argument('--budget', type=int, help='maximum units to spend, capping optional channel-detail enrichment')
 
     s = sub.add_parser('export', help='write a leads or coverage CSV, or export a local game report')
     s.add_argument('steam_url', metavar='GAME_OR_RUN', help='Steam URL or app ID for leads and coverage, run ID for a local report')
@@ -195,7 +197,7 @@ def build_parser():
     s.add_argument('--count', type=int, default=50)
     s.add_argument('--type', dest='review_type', choices=['all', 'positive', 'negative'], default='all')
 
-    s = sub.add_parser('refresh', help='reread saved YouTube videos so their data stays current (1 unit per 50)')
+    s = sub.add_parser('refresh', help='reread saved YouTube videos and stale channels so their data stays current (1 unit per 50)')
     s.add_argument('--budget', type=int)
 
     s = sub.add_parser('outlet-sample', help='read a local DataForSEO Content Analysis sample without an API call')
@@ -515,7 +517,9 @@ def main(argv=None):
             r = service.refresh(store, args.budget)
             if not args.json:
                 gone = len(r['not_returned'])
-                print('Reread %d videos (%s).%s' % (r['videos_reread'], service.spent_text(r['searches_spent'], r['units_spent']),
+                ch = r.get('channels_reread', 0)
+                ch_msg = (' and %d %s' % (ch, 'channel' if ch == 1 else 'channels')) if ch else ''
+                print('Reread %d videos%s (%s).%s' % (r['videos_reread'], ch_msg, service.spent_text(r['searches_spent'], r['units_spent']),
                                                      ' YouTube no longer returns %d of them.' % gone if gone else ''))
             else:
                 _print_json(r)
@@ -532,6 +536,7 @@ def main(argv=None):
                 print('Searches used today: %d of %d' % (r['searches_today'], r['daily_searches']))
                 print('Units used today: %d of %d' % (r['units_today'], r['daily_units']))
                 print('Videos stored: %d. %s' % (r['videos_stored'], r['advice']))
+                print('Channels stored: %d.' % r.get('channels_stored', 0))
         return 0
     except (steam.SteamError, youtube.YouTubeError, ValueError) as e:
         print('gamecrowds: %s' % e, file=sys.stderr)

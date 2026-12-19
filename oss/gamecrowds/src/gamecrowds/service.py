@@ -1,12 +1,28 @@
 """The operations behind the command-line tool and the MCP server. Each returns plain data (dicts and
 lists) so both front ends show the same thing."""
 import csv
+import datetime
 import os
+from pathlib import Path
 import re
+import sqlite3
+import time
 
-from . import c1, comps, config, games, idf, matching, steam, youtube
+from . import c1, comps, config, dossier_store, games, idf, matching, steam, youtube
 from .store import read_saved_comp_base
 from .names import norm_title
+
+YOUTUBE_TTL_DAYS = config.YOUTUBE_TTL_DAYS
+SUPPRESSION_READ_ATTEMPTS = 3
+SUPPRESSION_RETRY_DELAY = 0.05
+_SUPPRESSION_READ_ERROR = (
+    'Could not read local dossier suppressions from dossiers-v1.sqlite3, '
+    'withholding YouTube output to protect hidden creators.'
+)
+
+
+class SuppressionReadError(RuntimeError):
+    """Raised when an existing local dossier suppression database cannot be read."""
 
 LEADS_LABEL = 'leads'
 LEAD_STATUS = 'lead'      # built when the leads table is read; lead_rows stores no status, so nothing older needs mapping
@@ -234,7 +250,12 @@ def track(store, steam_url, pages=1, budget=None, order='date'):
 
 def list_coverage(store, steam_url, statuses=None):
     appid = steam.parse_app_id(steam_url)
-    rows = store.coverage(appid, statuses)
+    suppressed_channels, suppressed_videos = _suppressed_youtube(store)
+    rows = [
+        r for r in store.coverage(appid, statuses)
+        if r['video_id'] not in suppressed_videos
+        and not (r.get('channel_id') and r['channel_id'] in suppressed_channels)
+    ]
     return {'game_appid': appid, 'note': DATA_NOTE, 'refresh_due': refresh_due(store), 'videos': [{
         'video_id': r['video_id'], 'url': watch_url(r['video_id']), 'title': r['title'], 'channel': r['channel_title'],
         'channel_url': channel_url(r['channel_id']), 'published_at': r['published_at'], 'status': r['status'],
@@ -438,7 +459,13 @@ def leads_table(store, base, use=None):
     shown = {c['appid'] for c in use} if use is not None else None
     use = use if use is not None else (comps_in_use(store, base) or [])
     cname = {c['appid']: c['name'] for c in use}
-    rows = [r for r in store.lead_rows(base) if shown is None or r['comp_appid'] in shown]
+    suppressed_channels, suppressed_videos = _suppressed_youtube(store)
+    rows = [
+        r for r in store.lead_rows(base)
+        if (shown is None or r['comp_appid'] in shown)
+        and r['video_id'] not in suppressed_videos
+        and not (r.get('channel_id') and r['channel_id'] in suppressed_channels)
+    ]
     other = sorted({r['comp_appid'] for r in rows} - set(cname))
     if other:
         cname.update({a: it.get('name') or a for a, it in store.items(other).items()})
@@ -457,10 +484,12 @@ def leads_table(store, base, use=None):
     out = []
     for cid, ch in by.items():
         ch['proofs'].sort(key=lambda p: p['published_at'], reverse=True)
-        meta = ch_meta.get(cid) or {}
+        raw_meta = ch_meta.get(cid)
+        meta = raw_meta if (raw_meta and not _is_channel_expired(raw_meta.get('fetched_at'))) else {}
+        contact_url = youtube.sanitize_public_contact_url(meta.get('public_contact_url'))
         out.append({'creator': ch['creator'], 'handle': meta.get('handle'), 'channel_url': ch['channel_url'],
                     'subscriber_count': meta.get('subscriber_count'), 'channel_avg_views': meta.get('channel_avg_views'),
-                    'public_contact_url': meta.get('public_contact_url'), 'has_public_email': bool(meta.get('has_public_email')),
+                    'public_contact_url': contact_url, 'has_public_email': bool(meta.get('has_public_email')),
                     'comps_covered': sorted(ch['comps']), 'latest_proof_date': ch['proofs'][0]['published_at'][:10],
                     'proofs': ch['proofs'][:5], 'status': LEAD_STATUS, 'fetched_at': ch['oldest_fetch']})
     # Most comps covered first, then the most recent proof, then the channel URL (a stable tie-break).
@@ -473,6 +502,65 @@ def leads_table(store, base, use=None):
 
 def _age_days_none_safe(ts):
     return games._age_days(ts)
+
+
+def _is_channel_expired(fetched_at, ttl_days=YOUTUBE_TTL_DAYS):
+    """True when channel metadata is missing, unparseable or at/past the 28-day YouTube TTL."""
+    if not isinstance(fetched_at, str) or not fetched_at:
+        return True
+    try:
+        ts = datetime.datetime.strptime(fetched_at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return True
+    return (datetime.datetime.now(datetime.timezone.utc) - ts) >= datetime.timedelta(days=ttl_days)
+
+
+def _suppressed_youtube(store):
+    """Read local dossier suppressions in read-only mode, failing closed if an existing DB cannot be read."""
+    home = config.home() if getattr(store, 'path', ':memory:') == ':memory:' else os.path.dirname(os.path.abspath(store.path))
+    dossier_path = Path(home) / dossier_store.NAME
+    channels, videos = set(), set()
+    if not dossier_path.exists() and not os.path.lexists(dossier_path):
+        return channels, videos
+    rows = ()
+    for attempt in range(SUPPRESSION_READ_ATTEMPTS):
+        try:
+            with dossier_store.connect(home, write=False) as db:
+                if db is None:
+                    return channels, videos
+                rows = dossier_store.suppressed(db)
+            break
+        except (dossier_store.DossierStoreError, sqlite3.Error, OSError, ValueError) as err:
+            if isinstance(err, sqlite3.OperationalError) and attempt + 1 < SUPPRESSION_READ_ATTEMPTS:
+                time.sleep(SUPPRESSION_RETRY_DELAY)
+                continue
+            raise SuppressionReadError(_SUPPRESSION_READ_ERROR) from err
+    for source, identity in rows:
+        if source not in ('owner', 'youtube') or not isinstance(identity, str) or not identity:
+            continue
+        if identity.startswith('youtube:'):
+            cid = identity[len('youtube:'):].strip()
+            if cid:
+                channels.add(cid)
+            continue
+        chan_m = re.fullmatch(
+            r'https?://(?:www\.|m\.)?youtube\.com/channel/([A-Za-z0-9_-]{1,80})(?:/about|/videos)?/?',
+            identity, re.I,
+        )
+        if chan_m:
+            channels.add(chan_m.group(1))
+            continue
+        vid_m = VIDEO_URL.fullmatch(identity)
+        if vid_m:
+            videos.add(vid_m.group(1))
+            continue
+        if source == 'owner':
+            channels.add(identity)
+        elif identity.startswith('UC') and len(identity) != 11:
+            channels.add(identity)
+        elif VIDEO_ID.fullmatch(identity):
+            videos.add(identity)
+    return channels, videos
 
 
 # --- CSV export ---------------------------------------------------------------------------------
@@ -518,7 +606,7 @@ def export(store, steam_url, kind, path=None, name=None, force=False):
     if kind == 'leads':
         rows = [{'creator': l['creator'], 'handle': l.get('handle') or '', 'channel_url': l['channel_url'],
                  'subscriber_count': l.get('subscriber_count'), 'channel_avg_views': l.get('channel_avg_views'),
-                 'public_contact_url': l.get('public_contact_url') or '',
+                 'public_contact_url': youtube.sanitize_public_contact_url(l.get('public_contact_url')) or '',
                  'has_public_email': 'yes' if l.get('has_public_email') else 'no',
                  'comps_covered': '; '.join(l['comps_covered']),
                  'proof_count': len(l['proofs']), 'latest_proof_date': l['latest_proof_date'],
@@ -569,46 +657,91 @@ def reviews(appid, count=50, review_type='all'):
 # --- refresh and status ---------------------------------------------------------------------------
 
 def refresh(store, budget=None):
-    """Rereads every stored video with videos.list (1 unit per 50 ids) so stored YouTube values stay current. Each
-    batch is saved as it arrives, so when a batch fails, every batch before it stays re-read and saved."""
+    """Rereads every stored video with videos.list and any stale channels with channels.list (1 unit per 50 ids)
+    so stored YouTube values stay current. Each batch is saved as it arrives, so when a batch fails, every batch
+    before it stays re-read and saved."""
     ids = store.video_ids()
-    units = _list_units(len(ids))
+    stale_cids = [r['channel_id'] for r in store.stale_channels(config.REFRESH_AFTER_DAYS)]
+    units = _list_units(len(ids)) + _list_units(len(stale_cids))
     b = youtube.Budget(budget if budget is not None else max(1, units), searches=0)
-    if ids:
+    if ids or stale_cids:
         youtube.precheck(store, b, units, 0)
     error = kept = None
-    try:
-        recs, _ = youtube.videos(store, b, ids) if ids else ({}, {})
-    except youtube.PartialVideos as e:
-        recs, error = e.recs, str(e)
-        kept = _kept(['%d of the %d stored videos, reread and saved' % (len(recs), len(ids))] if recs else [],
-                     ['The other %d keep their earlier values. Run gamecrowds refresh again to reread them' % len(e.unread)])
+    recs = {}
+    channels_reread = 0
+    if ids:
+        try:
+            recs, _ = youtube.videos(store, b, ids)
+        except youtube.PartialVideos as e:
+            recs, error = e.recs, str(e)
+            kept = _kept(['%d of the %d stored videos, reread and saved' % (len(recs), len(ids))] if recs else [],
+                         ['The other %d keep their earlier values. Run gamecrowds refresh again to reread them' % len(e.unread)])
+    if not error and stale_cids:
+        batches = (len(stale_cids) + 49) // 50
+        for idx in range(0, len(stale_cids), 50):
+            chunk = stale_cids[idx:idx + 50]
+            try:
+                got = youtube.channels(store, b, chunk)
+                channels_reread += len(got)
+            except youtube.YouTubeError as e:
+                error = 'channels.list batch %d of %d failed: %s' % (idx // 50 + 1, batches, e)
+                parts = []
+                if recs:
+                    parts.append('%d of the %d stored videos, reread and saved' % (len(recs), len(ids)))
+                if channels_reread:
+                    parts.append('%d of the %d stale channels, reread and saved' % (channels_reread, len(stale_cids)))
+                remaining = len(stale_cids) - idx
+                kept = _kept(parts, ['The other %d %s keep their earlier values. Run gamecrowds refresh again to reread them'
+                                     % (remaining, 'channel' if remaining == 1 else 'channels')])
+                break
     gone = sorted(v for v, r in recs.items() if r['status'] != 'ok')
-    return {'videos_reread': len(recs), 'not_returned': gone, 'searches_spent': b.searches, 'units_spent': b.spent,
-            'error': error, 'kept': kept}
+    return {'videos_reread': len(recs), 'channels_reread': channels_reread, 'not_returned': gone,
+            'searches_spent': b.searches, 'units_spent': b.spent, 'error': error, 'kept': kept}
 
 
-def _due_text(n):
-    return '%d stored %s fetched over %d days ago' % (n, 'video was' if n == 1 else 'videos were', config.REFRESH_AFTER_DAYS)
+def _due_text(n, kind='video'):
+    noun = ('%s was' % kind) if n == 1 else ('%ss were' % kind)
+    return '%d stored %s fetched over %d days ago' % (n, noun, config.REFRESH_AFTER_DAYS)
 
 
 def _them(n):
     return 'it' if n == 1 else 'them'
 
 
+def _refresh_summary(stale_videos, stale_channels):
+    vn, cn = len(stale_videos), len(stale_channels)
+    if vn and cn:
+        return '%s and %s' % (_due_text(vn, 'video'), _due_text(cn, 'channel')), 'them'
+    if vn:
+        return _due_text(vn, 'video'), _them(vn)
+    if cn:
+        return _due_text(cn, 'channel'), _them(cn)
+    return None, None
+
+
 def refresh_due(store):
     """None, or a one-line nudge when stored YouTube data was fetched over REFRESH_AFTER_DAYS days ago."""
-    n = len(store.stale_videos(config.REFRESH_AFTER_DAYS))
-    return '%s: run gamecrowds refresh to keep %s fresh' % (_due_text(n), _them(n)) if n else None
+    summary, pronoun = _refresh_summary(
+        store.stale_videos(config.REFRESH_AFTER_DAYS),
+        store.stale_channels(config.REFRESH_AFTER_DAYS),
+    )
+    return '%s: run gamecrowds refresh to keep %s fresh' % (summary, pronoun) if summary else None
 
 
 def status(store):
-    stale = store.stale_videos(config.REFRESH_AFTER_DAYS)
+    stale_v = store.stale_videos(config.REFRESH_AFTER_DAYS)
+    stale_c = store.stale_channels(config.REFRESH_AFTER_DAYS)
+    summary, pronoun = _refresh_summary(stale_v, stale_c)
+    fetches = [r['fetched_at'] for r in (stale_v[:1] + stale_c[:1]) if r.get('fetched_at')]
     day = youtube.quota_day_start()
     return {'data_folder': config.home(), 'quota_day_started': day,
             'searches_today': store.searches_since(day), 'daily_searches': config.daily_searches(),
             'units_today': store.units_since(day), 'daily_units': config.daily_units(),
-            'key_set': bool(config.youtube_key()), 'videos_stored': len(store.video_ids()),
-            'videos_due_refresh': len(stale), 'oldest_fetch': stale[0]['fetched_at'] if stale else None,
-            'advice': ('%s. Run gamecrowds refresh to keep %s fresh.' % (_due_text(len(stale)), _them(len(stale))))
-                      if stale else 'Stored data is current.'}
+            'key_set': bool(config.youtube_key()),
+            'videos_stored': len(store.video_ids()),
+            'channels_stored': len(store.channel_ids()),
+            'videos_due_refresh': len(stale_v),
+            'channels_due_refresh': len(stale_c),
+            'oldest_fetch': min(fetches) if fetches else None,
+            'advice': ('%s. Run gamecrowds refresh to keep %s fresh.' % (summary, pronoun))
+                      if summary else 'Stored data is current.'}

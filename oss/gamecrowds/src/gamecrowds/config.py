@@ -28,6 +28,7 @@ DAILY_SEARCHES_DEFAULT = 100
 DAILY_UNITS_DEFAULT = 10000
 LIST_UNITS = 1
 REFRESH_AFTER_DAYS = 23   # status suggests a refresh for stored YouTube data fetched more than this many days ago
+YOUTUBE_TTL_DAYS = 28     # conservative 28-day ceiling for stored YouTube channel metadata (under 30-day API limit)
 
 
 def validate_base_url(env_name, default, *, trailing_slash=True):

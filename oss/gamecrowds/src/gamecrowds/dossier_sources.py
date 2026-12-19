@@ -2,8 +2,8 @@
 from datetime import datetime, timedelta, timezone
 import re
 import time
-from urllib.parse import urlsplit
 
+from . import youtube
 from .dossier_transport import SourceError
 
 
@@ -34,8 +34,6 @@ _BAD = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 _EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 _PRIVATE = _EMAIL
 _BIO_HTTPS = re.compile(r"\bhttps://[^\s<>\"{}|\\^`\[\]]{4,220}", re.I)
-_CONTACT_HOSTS = frozenset(("linktr.ee", "beacons.ai", "solo.to", "bio.link", "forms.gle", "carrd.co"))
-_CONTACT_PATH = re.compile(r"/(?:contact|press|business|submit|submissions|inquiries|booking)(?:[/?#]|$)", re.I)
 _CLIP_HOSTS = frozenset(("clips.twitch.tv", "www.twitch.tv", "twitch.tv"))
 
 
@@ -90,32 +88,42 @@ def scan_twitch_bio(raw_description):
     result["has_public_email"] = bool(_EMAIL.search(text))
     for match in _BIO_HTTPS.finditer(text):
         candidate = match.group(0).rstrip("),.:!?")
-        if not candidate or "mailto:" in candidate.lower() or _EMAIL.search(candidate):
+        if not candidate:
             continue
-        try:
-            parts = urlsplit(candidate)
-        except ValueError:
+        decoded_candidate = youtube.unquote_bounded(candidate, max_passes=3)
+        if youtube.has_residual_encoding(decoded_candidate):
             continue
-        if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None or parts.port is not None:
+        if "mailto:" in candidate.lower() or "mailto:" in decoded_candidate.lower():
             continue
-        host = parts.hostname.lower()
+        parts, host = youtube._split_clean_https(candidate)
+        decoded_parts, _ = youtube._split_clean_https(decoded_candidate)
+        if (not parts or not decoded_parts
+                or "@" in decoded_parts.netloc or "@" in decoded_parts.query or "@" in decoded_parts.fragment):
+            continue
         if result["youtube_about_url"] is None and host in ("youtube.com", "www.youtube.com", "m.youtube.com"):
+            if youtube.EMAIL.search(decoded_candidate) or _EMAIL.search(decoded_parts.query) or _EMAIL.search(decoded_parts.fragment):
+                continue
             handle_m = re.match(r"^/@([A-Za-z0-9._-]{1,64})(?:/|$)", parts.path)
             chan_m = re.match(r"^/channel/(UC[A-Za-z0-9_-]{8,80})(?:/|$)", parts.path)
-            if handle_m and ".." not in handle_m.group(1):
-                result["youtube_about_url"] = f"https://www.youtube.com/@{handle_m.group(1)}/about"
-            elif chan_m:
-                result["youtube_about_url"] = f"https://www.youtube.com/channel/{chan_m.group(1)}/about"
+            if handle_m and ".." not in handle_m.group(1) and "@" not in decoded_parts.path[2:]:
+                about = youtube.sanitize_public_contact_url(f"https://www.youtube.com/@{handle_m.group(1)}/about")
+                if about:
+                    result["youtube_about_url"] = about
+            elif chan_m and "@" not in decoded_parts.path and not _EMAIL.search(decoded_candidate):
+                about = youtube.sanitize_public_contact_url(f"https://www.youtube.com/channel/{chan_m.group(1)}/about")
+                if about:
+                    result["youtube_about_url"] = about
             continue
         if result["public_contact_url"] is not None:
             continue
-        is_hub = host in _CONTACT_HOSTS or host.endswith(".carrd.co")
-        if not is_hub and not _CONTACT_PATH.search(parts.path):
+        if _EMAIL.search(candidate) or _EMAIL.search(decoded_candidate) or youtube.url_hides_email(candidate):
             continue
-        if parts.path in ("", "/") or "@" in parts.path or ".." in parts.path:
+        if not youtube.is_contact_candidate(host, parts.path):
             continue
-        clean = f"https://{host}{parts.path}"
-        if not _EMAIL.search(clean):
+        if "@" in parts.path or "@" in decoded_parts.path or ".." in decoded_parts.path:
+            continue
+        clean = youtube.sanitize_public_contact_url(f"https://{host}{parts.path}")
+        if clean and not _EMAIL.search(clean):
             result["public_contact_url"] = clean
     return result
 
@@ -251,13 +259,10 @@ def _twitch_details(payload, app_ids, now):
 
 def _valid_clip_url(raw_url, identity):
     if isinstance(raw_url, str) and raw_url and not _BAD.search(raw_url):
-        try:
-            parts = urlsplit(raw_url)
-            if (parts.scheme == "https" and (parts.hostname or "").lower() in _CLIP_HOSTS
-                    and parts.username is None and parts.password is None and not _EMAIL.search(raw_url)):
-                return raw_url[:2048]
-        except ValueError:
-            pass
+        parts, host = youtube._split_clean_https(raw_url)
+        if (parts and host in _CLIP_HOSTS
+                and not _EMAIL.search(raw_url) and not youtube.url_hides_email(raw_url)):
+            return raw_url[:2048]
     return "https://clips.twitch.tv/" + identity
 
 

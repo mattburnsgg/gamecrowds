@@ -24,15 +24,17 @@ Give `--out` a path that doesn't exist yet. The builder never overwrites a file.
 
 Open the `.mcpb` file with Claude Desktop, or drag it into Settings, then Extensions. Claude Desktop asks for one optional setting, your **YouTube Data API v3 key**, and stores it securely. Creator leads and coverage tracking need it. Comps, Steam reviews and the setup checks work without it. The [main README](../../README.md#keys-and-free-quotas) shows how to create a free key. Leave the field blank and GameCrowds treats it as not set.
 
-## Live report scans
+## Live report scans and safety limits
 
-The extension prepares, dedupes and exports local game reports, but it doesn't run live scans. Live YouTube, Twitch and IGDB report scans run from the local command line, for example `gamecrowds scan <app id> --run RUN --live --providers twitch igdb`, with the provider switches and Twitch credentials the [main README](../../README.md#prepare-and-export-a-local-game-report) lists.
+The extension supports local report preparation, dedupe and export, and intentionally disables live dossier scans (`GAMECROWDS_ENABLE_DOSSIER_LIVE`) and paid DataForSEO calls (`GAMECROWDS_ENABLE_PAID_LIVE` and DataForSEO credentials) for safety. Live YouTube, Twitch and IGDB report scans run from the local command line, for example `gamecrowds scan <app id> --run RUN --live --providers twitch igdb`, with the provider switches and Twitch credentials the [main README](../../README.md#prepare-and-export-a-local-game-report) lists.
 
 ## What data leaves your machine
 
-- Steam's store endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
-- The YouTube Data API receives your game and comp titles as search queries, along with your API key when you set one. When you run a live report scan from the command line or Claude Code, any game whose title you haven't reviewed yet is searched by its Steam store URL, which contains the app ID.
-- Twitch and IGDB receive nothing from the extension. When you run a live Twitch or IGDB report scan from the command line or Claude Code, Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
+- Steam's store, news and charts endpoints receive your app ID, comp app IDs, tag searches and game-name lookups, with no key.
+- The YouTube Data API receives your game and comp titles as search queries, video IDs and channel IDs, along with your API key when you set one. When you run a live report scan from the command line or Claude Code, unreviewed games resolve their title from supplied info, local cache or Steam's keyless endpoint before falling back to the Steam store URL.
+- YouTube Channel RSS receives only the `UC...` channel ID you request with `youtube_channel_feed`, with no key.
+- Bluesky public search receives only the search query you pass to `bluesky_posts`, with no key.
+- Twitch, IGDB and paid DataForSEO receive nothing from the extension. When you run a live Twitch or IGDB report scan from the command line or Claude Code, Twitch OAuth receives your Twitch client ID and secret and returns an app access token. Twitch then receives reviewed Twitch category IDs, and IGDB receives Steam app IDs, each with your client ID and that app access token.
 - Nothing is sent to any GameCrowds server.
 
 ## What stays with you

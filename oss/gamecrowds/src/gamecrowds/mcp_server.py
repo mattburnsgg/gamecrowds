@@ -60,9 +60,11 @@ TOOLS = [
      'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
     {'name': 'find_leads',
      'description': ('Leads for a game: creators whose YouTube videos name one of its comps, each with the videos that put '
-                     'them on the list. Open the videos to check each creator before pitching. Runs on the developer\'s key (1 search and 1 unit '
-                     'per comp). Pass comps, or use the comps already saved for this game, and it uses that list as it is. '
-                     'Otherwise it picks new comps with equal tag weights unless GAMECROWDS_IDF_PATH is set.'),
+                     'them on the list. Open the videos to check each creator before pitching. Runs on the developer\'s key '
+                     '(for five comps, 5 searches and up to 5 video-detail read units, plus 1 optional channel-detail read unit '
+                     'when channels are uncached, capped by any --budget). Pass comps, or use the comps already saved for '
+                     'this game, and it uses that list as it is. Otherwise it picks new comps with equal tag weights unless '
+                     'GAMECROWDS_IDF_PATH is set.'),
      'inputSchema': {'type': 'object', 'properties': {'steam_url': URL, 'comps': dict(IDS, maxItems=MAX_COMPS, description='comp app IDs to search instead of the saved comps')},
                      'required': ['steam_url'], 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
@@ -90,11 +92,11 @@ TOOLS = [
      'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': True}},
     {'name': 'quota_status',
      'description': ('Show how many YouTube searches and units you\'ve used today out of your daily quota (100 searches and 10,000 units by '
-                     'default), whether a key is set, and how many saved videos are due for a refresh. No API call.'),
+                     'default), whether a key is set, and how many saved videos and channels are due for a refresh. No API call.'),
      'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
      'annotations': {'readOnlyHint': True, 'destructiveHint': False}},
     {'name': 'refresh_data',
-     'description': 'Reread every saved YouTube video (1 unit per 50) so your saved data stays current.',
+     'description': 'Reread every saved YouTube video and any stale channels (1 unit per 50) so your saved data stays current.',
      'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': True}},
 ]

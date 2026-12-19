@@ -19,7 +19,7 @@ The GameCrowds MCP server runs on the developer's machine and their own YouTube 
 3. **Optional pitch angles with `comp_reviews`.** Fetch recent Steam reviews of one comp and summarize what players praise and complain about. Keyless, and nothing is stored.
 
 4. **Find creators.** Pick one route and say what it costs before you run it.
-   - `find_leads` lists channels whose videos cover the comps, with the videos behind each lead. It uses the saved comps, including any `gamecrowds edit-comps` changes, unless you pass `comps`. It costs 1 search and 1 unit per comp, so check `quota_status` first.
+   - `find_leads` lists channels whose videos cover the comps, with up to 5 latest proof videos per creator for readability. It uses the saved comps, including any `gamecrowds edit-comps` changes, unless you pass `comps`. For five comps, it uses 5 searches and up to 5 video-detail read units, plus 1 optional channel-detail read unit when channels are uncached (and `--budget` caps optional enrichment on the CLI), so check `quota_status` first.
    - For a local game report, call `dossier_scan` with `target` (the Steam store URL `https://store.steampowered.com/app/<id>/` or just the app ID) and three to five reviewed `comps`. That call sets up a local run and makes no API calls.
    - Each live provider needs its own switch, set in the developer's shell before Claude Code starts: `GAMECROWDS_DOSSIER_YOUTUBE=1` with the YouTube key, `GAMECROWDS_DOSSIER_TWITCH=1` with `GAMECROWDS_DOSSIER_TWITCH_CLIENT_ID` and `GAMECROWDS_DOSSIER_TWITCH_CLIENT_SECRET`, and `GAMECROWDS_DOSSIER_IGDB_NONCOMMERCIAL=1` with the same Twitch credentials for IGDB. `dossier_doctor` shows which providers are ready.
    - Through MCP, a live scan also needs `GAMECROWDS_ENABLE_DOSSIER_LIVE=1` at startup, then `dossier_scan` with `target`, the existing `run`, `providers` and `live: true`.
@@ -29,7 +29,7 @@ The GameCrowds MCP server runs on the developer's machine and their own YouTube 
 
 6. **Export.** `dossier_export` returns the report as `json`, `csv` or `markdown` text. `export_csv` writes leads or coverage to a CSV in GameCrowds' exports folder and returns the path.
 
-To track coverage of the developer's own game, run `track_coverage` (1 search and 1 unit per page of 50 videos), then `list_coverage`. To refresh titles, channels and dates on stored YouTube videos without paying for new searches, run `refresh_data` (1 unit per 50 saved videos). Check `quota_status` first to see `videos_due_refresh`.
+To track coverage of the developer's own game, run `track_coverage` (1 search and 1 unit per page of 50 videos), then `list_coverage`. To refresh titles, channels and dates on stored YouTube videos and stale channels without paying for new searches, run `refresh_data` (1 unit per 50 saved videos or stale channels). Check `quota_status` first to see `videos_due_refresh` and `channels_due_refresh`.
 
 ## Additional tools (keyless feeds and optional DataForSEO)
 
